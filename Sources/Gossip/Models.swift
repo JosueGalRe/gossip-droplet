@@ -139,6 +139,19 @@ struct ChatMessage: Decodable, Equatable, Identifiable {
     let failed: Bool
 }
 
+/// Something copied on the phone, from Gossip's clipboard history on this Mac. `text` is cut to 500 characters; copying
+/// it asks Gossip for the whole.
+struct ClipboardEntry: Decodable, Equatable, Identifiable {
+    let id: String
+    let text: String
+    /// Seconds since 1970.
+    let date: Double
+    let pinned: Bool
+
+    /// On one line, for a row.
+    var preview: String { text.split(whereSeparator: \.isWhitespace).joined(separator: " ") }
+}
+
 enum RelativeTime {
     /// "now", "5m", "3h", "2d": short enough for a notch row.
     static func short(_ date: Date, now: Date = Date()) -> String {

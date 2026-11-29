@@ -30,10 +30,10 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
     static let batteryHUDID = "gossip.battery"
     static let noticeHUDID = "gossip.notice"
 
-    /// Home first: the phone at a glance, what is going on and what is playing. Then the notification history and the
-    /// SMS conversations.
+    /// Home first: the phone at a glance, what is going on and what is playing. Then the notification history, the
+    /// SMS conversations and what was copied on the phone.
     enum Page: String, Codable, CaseIterable {
-        case home, notifications, messages
+        case home, notifications, messages, clipboard
     }
 
     @Published private(set) var page: Page = .home
@@ -81,6 +81,10 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
     @Published private(set) var messagesError: String?
     @Published private(set) var messagesLoading = false
     @Published var composeText = ""
+
+    /// Pinned first, then newest.
+    @Published private(set) var clipboardHistory: [ClipboardEntry] = []
+    @Published private(set) var clipboardHistoryEnabled = true
 
     private var host: DropletHost?
     private var client: BridgeClient?
@@ -160,6 +164,7 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
         images = [:]
         artwork = [:]
         focusedKey = nil
+        clipboardHistory = []
         publishActivity()
         publishLockScreen()
     }
@@ -173,6 +178,10 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
         let deviceId: String
         let text: String?
         let image: String?
+    }
+    private struct ClipboardHistory: Decodable {
+        let enabled: Bool
+        let entries: [ClipboardEntry]
     }
     private struct BridgeError: Decodable { let message: String }
     private struct HotspotResult: Decodable { let ok: Bool }
@@ -281,6 +290,10 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
             let name = devices.first { $0.id == copy.deviceId }?.name ?? "phone"
             let image = copy.image.flatMap { Data(base64Encoded: $0) }.flatMap(NSImage.init(data:))
             presentNotice(symbol: "doc.on.clipboard", title: "Copied from \(name)", detail: copy.text, image: image)
+        case "clipboard.history":
+            guard let history = try? decoder.decode(ClipboardHistory.self, from: line) else { return }
+            clipboardHistory = history.entries
+            clipboardHistoryEnabled = history.enabled
         case "error":
             guard let error = try? decoder.decode(BridgeError.self, from: line) else { return }
             host?.feedback.play(.failure)
@@ -436,6 +449,12 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
 
     func copyCode(_ code: String) {
         if host?.workspace.copyToPasteboard(code) == true { host?.feedback.play(.success) }
+    }
+
+    /// Gossip copies the whole text (the row has only its first 500 characters) and moves it to the top.
+    func copy(_ entry: ClipboardEntry) {
+        client?.send(["type": "clipboard.copy", "id": entry.id])
+        host?.feedback.play(.success)
     }
 
 
@@ -969,6 +988,15 @@ extension GossipDroplet {
             MessageThread(id: "t3", phoneId: "pixel", title: "Carlos", address: "+50370000002", snippet: "Va, nos vemos",
                           date: today - 90_000, outgoing: true, unread: 0),
         ]
+        droplet.clipboardHistory = [
+            ClipboardEntry(id: "c1", text: "Calle La Mascota #540, San Salvador", date: today - 86_400, pinned: true),
+            ClipboardEntry(id: "c2", text: "https://maps.app.goo.gl/x7Yq2\nnos vemos en la entrada de Multiplaza a las 7",
+                           date: today - 30, pinned: false),
+            ClipboardEntry(id: "c3", text: "482913", date: today - 400, pinned: false),
+            ClipboardEntry(id: "c4", text: "Pupusas: 6 revueltas, 4 de queso con loroco, 2 de frijol", date: today - 5_000,
+                           pinned: false),
+            ClipboardEntry(id: "c5", text: "ricardo.martinez@gmail.com", date: today - 90_000, pinned: false),
+        ]
         return droplet
     }
 }
@@ -987,7 +1015,7 @@ extension GossipDroplet: ShelfWidgetProviding {
                 layoutTraits: ShelfWidgetLayoutTraits(preferredSoloWidth: 420, preferredPairedWidth: 220,
                                                       contentHeight: .fixed(contentHeight)),
                 focusPolicy: .keyboardFocusable,
-                searchKeywords: ["gossip", "android", "notifications", "battery", "sms", "messages", "music"]
+                searchKeywords: ["gossip", "android", "notifications", "battery", "sms", "messages", "music", "clipboard"]
             ),
         ]
     }

@@ -175,6 +175,7 @@ struct PhoneWidget: View {
                     case .home: HomePage(droplet: droplet, context: context)
                     case .notifications: NotificationsPage(droplet: droplet, context: context)
                     case .messages: MessagesPage(droplet: droplet, context: context)
+                    case .clipboard: ClipboardPage(droplet: droplet, context: context)
                     }
                 }
                 .environment(\.pageBodyHeight, proxy.size.height)
@@ -277,6 +278,7 @@ private struct PageSwitch: View {
             segment(.home, symbol: "house", label: "Phone")
             segment(.notifications, symbol: "bell", label: "Notifications")
             segment(.messages, symbol: "message", label: "Messages")
+            segment(.clipboard, symbol: "doc.on.clipboard", label: "Clipboard")
         }
         .padding(2)
         .background(AdaptiveColors.notchSurfaceCardFill, in: Capsule())
