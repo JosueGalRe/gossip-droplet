@@ -89,11 +89,10 @@ struct HomePage: View {
                     Button { droplet.media(playing.playing.isPlaying ? "pause" : "play") } label: {
                         Image(systemName: playing.playing.isPlaying ? "pause.fill" : "play.fill")
                     }
-                    .buttonStyle(DroppyCircleButtonStyle(size: 22))
+                    .buttonStyle(DroppyWashCircleButtonStyle(diameter: DroppyWashSize.row))
                     .accessibilityLabel(playing.playing.isPlaying ? "Pause" : "Play")
                 }
                 .frame(height: 28)
-                .droppyFlatGlassControls()
             }
             if rows > 0 {
                 VStack(alignment: .leading, spacing: 2) {
@@ -292,7 +291,7 @@ private struct MediaTile: View {
                             Button { droplet.media("next") } label: { Image(systemName: "forward.fill") }
                                 .accessibilityLabel("Next")
                         }
-                        .buttonStyle(DroppyCircleButtonStyle(size: 22))
+                        .buttonStyle(DroppyWashCircleButtonStyle(diameter: DroppyWashSize.row))
                     }
                     HStack(spacing: DroppySpacing.xs) {
                         Button { droplet.volume(up: false) } label: { Image(systemName: "speaker.fill") }
@@ -305,11 +304,11 @@ private struct MediaTile: View {
                         Button { droplet.volume(up: true) } label: { Image(systemName: "speaker.wave.2.fill") }
                             .accessibilityLabel("Volume up")
                     }
-                    .buttonStyle(DroppyCircleButtonStyle(size: 16))
+                    // Smaller than any wash size, so the tile keeps its 60 under the transport.
+                    .buttonStyle(DroppyWashCircleButtonStyle(diameter: 16, glyphSize: 8))
                 }
             }
             .frame(height: 60)
-            .droppyFlatGlassControls()
         }
     }
 }

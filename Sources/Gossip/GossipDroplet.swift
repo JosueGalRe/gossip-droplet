@@ -811,9 +811,10 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
         callHUDKey = notification.key
         let ringing = notification.live?.chronometerDate == nil
         host.hud.present(DropletHUDRequest(
-            id: Self.callHUDID, duration: ringing ? nil : 4, priority: .high,
+            id: Self.callHUDID, duration: ringing ? nil : 4,
             accessibilityLabel: "Call: \(notification.headline)",
-            isExpanded: true, expandedContentHeight: 66
+            // The caller's 28pt row, a gap and the 24pt buttons.
+            isExpanded: true, expandedContentHeight: 28 + DroppySpacing.sm + DroppyWashSize.row
         ) { [weak self] in
             if let self { NotificationStrip(droplet: self, notification: notification) }
         } expanded: { [weak self] in
@@ -868,12 +869,13 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
         switch activityFocus {
         case .live(let notification):
             activitySubject.send(LiveActivityState(
-                priority: notification.live?.isCall == true ? 300 : 200,
+                priority: .status,
                 accessibilityTitle: "\(notification.appName): \(notification.headline)"
             ))
         case .media(_, let playing):
+            // Not `.nowPlaying`: that is the Mac's own, and Droppy would hide the phone's behind it.
             activitySubject.send(LiveActivityState(
-                priority: 100,
+                priority: .ambient,
                 accessibilityTitle: "Phone playing \(playing.title) by \(playing.artist)"
             ))
         case nil:
@@ -1012,8 +1014,13 @@ extension GossipDroplet: ShelfWidgetProviding {
                 id: Self.widgetID,
                 title: "Phone",
                 systemImage: "iphone",
-                layoutTraits: ShelfWidgetLayoutTraits(preferredSoloWidth: 420, preferredPairedWidth: 220,
-                                                      contentHeight: .fixed(contentHeight)),
+                // Alone, the header rises beside the camera where its controls fit (the camera island's pill; a
+                // notch is too wide for them, so the header stays under it there).
+                layoutTraits: ShelfWidgetLayoutTraits(
+                    preferredSoloWidth: 420, preferredPairedWidth: 220, contentHeight: .fixed(contentHeight),
+                    notchWrap: ShelfWidgetNotchWrapTraits(headerHeight: DroppyWidgetMetrics.single.headerHeight,
+                                                          besideExtent: PhoneWidget.controlsWidth)
+                ),
                 focusPolicy: .keyboardFocusable,
                 searchKeywords: ["gossip", "android", "notifications", "battery", "sms", "messages", "music", "clipboard"]
             ),
@@ -1034,9 +1041,12 @@ extension GossipDroplet: LiveActivityProviding {
 
     public func liveActivitySeatDidChange(_ seat: DropletLiveActivitySeat) {}
 
-    public func makeCompactLeading() -> AnyView { AnyView(ActivityLeading(droplet: self)) }
+    public func makeCompactLeading(context: CompactLiveActivityContext) -> AnyView { AnyView(ActivityLeading(droplet: self)) }
 
-    public func makeCompactTrailing() -> AnyView { AnyView(ActivityTrailing(droplet: self)) }
+    public func makeCompactTrailing(context: CompactLiveActivityContext) -> AnyView {
+        AnyView(ActivityTrailing(droplet: self,
+                                 ringShift: context.roundEndShift(diameter: DroppyLiveActivityMetrics.progressRingSize)))
+    }
 
     /// Droppy does not mount it: hovering the activity opens the shelf, where the media widget has the controls.
     public func makeExpanded(context: LiveActivityContext) -> AnyView {
@@ -1048,7 +1058,7 @@ extension GossipDroplet: LiveActivityProviding {
         )
     }
 
-    public func makeCompanionCompact(context: CompactLiveActivityContext) -> AnyView { makeCompactTrailing() }
+    public func makeCompanionCompact(context: CompactLiveActivityContext) -> AnyView { makeCompactTrailing(context: context) }
 
     private var activityTitle: String {
         switch activityFocus {
@@ -1112,7 +1122,7 @@ extension GossipDroplet: SettingsPagesProviding {
 
 /// What a page has under the widget's header, as measured in [PhoneWidget]: the room the lists and home fill.
 private struct PageBodyHeightKey: EnvironmentKey {
-    static let defaultValue: CGFloat = GossipDroplet.pageHeight - 48
+    static let defaultValue: CGFloat = GossipDroplet.pageHeight - 58
 }
 
 extension EnvironmentValues {

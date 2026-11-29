@@ -5,19 +5,37 @@
   },
   "activity" : [
     {
-      "at" : "2026-10-27T21:21:25Z",
+      "at" : "2026-11-29T08:57:08Z",
       "detail" : "register \"ring\"",
       "refused" : false,
       "service" : "shortcuts"
     },
     {
-      "at" : "2026-10-27T21:21:25Z",
+      "at" : "2026-11-29T08:57:08Z",
       "detail" : "register \"messages\"",
       "refused" : false,
       "service" : "shortcuts"
     },
     {
-      "at" : "2026-10-27T21:21:25Z",
+      "at" : "2026-11-29T08:57:08Z",
+      "detail" : "set droplet.gossip.mutedApps",
+      "refused" : false,
+      "service" : "preferences"
+    },
+    {
+      "at" : "2026-11-29T08:57:08Z",
+      "detail" : "set droplet.gossip.mutedApps",
+      "refused" : false,
+      "service" : "preferences"
+    },
+    {
+      "at" : "2026-11-29T08:57:08Z",
+      "detail" : "set droplet.gossip.hiddenApps",
+      "refused" : false,
+      "service" : "preferences"
+    },
+    {
+      "at" : "2026-11-29T08:57:08Z",
       "detail" : "present \"gossip.notification\" (card)",
       "refused" : false,
       "service" : "hud"
@@ -34,9 +52,11 @@
       "shelf-write",
       "global-shortcuts",
       "lock-screen",
-      "menu-bar"
+      "menu-bar",
+      "clipboard-write"
     ],
     "granted" : [
+      "clipboard-write",
       "global-shortcuts",
       "hud",
       "lock-screen",
@@ -52,7 +72,8 @@
       "shelf-write",
       "global-shortcuts",
       "lock-screen",
-      "menu-bar"
+      "menu-bar",
+      "clipboard-write"
     ],
     "category" : "Productivity",
     "creator" : "Bryan Galdámez",
@@ -60,7 +81,7 @@
     "id" : "gossip",
     "kit" : {
       "abi" : 1,
-      "minAPI" : "1.11.0"
+      "minAPI" : "1.30.0"
     },
     "minAppVersion" : "15.3.0",
     "name" : "Gossip",
@@ -81,7 +102,7 @@
   ],
   "harness" : {
     "abi" : 1,
-    "apiVersion" : "1.20.1"
+    "apiVersion" : "1.30.0"
   },
   "liveActivity" : {
     "publishing" : true,
@@ -104,28 +125,12 @@
   "schema" : "droppykit-harness-report\/1",
   "shelfWidgets" : [
     {
-      "contentHeight" : "fixed(180.0)",
+      "contentHeight" : "fixed(176.0)",
       "id" : "gossip",
-      "preferredPairedWidth" : 210,
+      "preferredPairedWidth" : 220,
       "preferredSoloWidth" : 420,
       "systemImage" : "iphone",
       "title" : "Phone"
-    },
-    {
-      "contentHeight" : "fixed(76.0)",
-      "id" : "gossip.media",
-      "preferredPairedWidth" : 210,
-      "preferredSoloWidth" : 380,
-      "systemImage" : "music.note",
-      "title" : "Phone media"
-    },
-    {
-      "contentHeight" : "fixed(300.0)",
-      "id" : "gossip.messages",
-      "preferredPairedWidth" : 210,
-      "preferredSoloWidth" : 420,
-      "systemImage" : "message",
-      "title" : "Phone messages"
     }
   ],
   "shots" : [

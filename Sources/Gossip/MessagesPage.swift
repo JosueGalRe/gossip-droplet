@@ -16,7 +16,7 @@ struct MessagesPage: View {
                 VStack(alignment: .leading, spacing: DroppySpacing.sm) {
                     HStack(spacing: DroppySpacing.xsm) {
                         Button { droplet.openThread(nil) } label: { Image(systemName: "chevron.left") }
-                            .buttonStyle(DroppyCircleButtonStyle(size: 20))
+                            .buttonStyle(DroppyWashCircleButtonStyle(diameter: DroppyWashSize.row))
                             .accessibilityLabel("All conversations")
                         Text(thread.title)
                             .font(.system(size: 12, weight: .semibold))
@@ -24,7 +24,6 @@ struct MessagesPage: View {
                             .lineLimit(1)
                         Spacer(minLength: 0)
                     }
-                    .droppyFlatGlassControls()
                     Conversation(droplet: droplet, thread: thread)
                 }
             } else if droplet.threads.isEmpty {
@@ -151,7 +150,7 @@ private struct Conversation: View {
                     .onSubmit { droplet.sendMessage() }
                     .onExitCommand { droplet.openThread(nil) }
                 Button("Send") { droplet.sendMessage() }
-                    .buttonStyle(DroppyAccentButtonStyle(size: .small))
+                    .buttonStyle(DroppyWashPillButtonStyle(height: DroppyWashSize.row, tone: .accent(AdaptiveColors.selectionBlueAuto)))
                     .disabled(droplet.composeText.trimmingCharacters(in: .whitespaces).isEmpty)
             }
         }

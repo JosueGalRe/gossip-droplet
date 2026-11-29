@@ -84,18 +84,17 @@ struct QuickActions: View {
         HStack(spacing: DroppySpacing.xs) {
             if let code = notification.otpCode {
                 Button { droplet.copyCode(code) } label: { Label("Copy \(code)", systemImage: "doc.on.doc") }
-                    .buttonStyle(DroppyAccentButtonStyle(size: .small))
+                    .buttonStyle(DroppyWashPillButtonStyle(height: DroppyWashSize.row, tone: .accent(AdaptiveColors.selectionBlueAuto)))
             }
             ForEach((notification.smartReplies ?? []).prefix(limit), id: \.self) { reply in
                 Button(reply) { droplet.quickReply(reply, to: notification) }
-                    .buttonStyle(DroppyQuietButtonStyle(size: .small))
                     .help("Send “\(reply)”")
             }
             ForEach((notification.actions ?? []).prefix(2), id: \.self) { action in
                 Button(action.title) { droplet.perform(action, on: notification) }
-                    .buttonStyle(DroppyQuietButtonStyle(size: .small))
             }
         }
+        .buttonStyle(DroppyWashPillButtonStyle(height: DroppyWashSize.row))
         .lineLimit(1)
         .fixedSize()
     }
@@ -148,7 +147,7 @@ struct ConnectionGate<Content: View>: View {
             HStack(spacing: DroppySpacing.sm) {
                 Message(text: "No phone paired")
                 Button("Pair a phone") { droplet.openInGossip("pair") }
-                    .buttonStyle(DroppyAccentButtonStyle(size: .small))
+                    .buttonStyle(DroppyWashPillButtonStyle(height: DroppyWashSize.row, tone: .accent(AdaptiveColors.selectionBlueAuto)))
             }
         } else {
             content()
@@ -185,67 +184,91 @@ struct PhoneWidget: View {
         }
         .padding(context.contentInsets)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .allowsHitTesting(!context.isShelfTransitioning)
+        // The options disc is the shelf's wash only inside a widget's layout, which not every host hands this mount.
+        .environment(\.dropletWidgetLayout, context.layout)
     }
 
-    private var header: some View {
+    /// Beside the camera when Droppy wraps the widget around it (the camera island: beside a notch the bands are too
+    /// narrow for the controls, so Droppy keeps the classic row under it), the classic row everywhere else.
+    @ViewBuilder private var header: some View {
+        if let wrap = context.notchWrap {
+            ShelfWidgetNotchWrapRow(wrap) {
+                // The connection goes before the name reaches the camera.
+                ViewThatFits(in: .horizontal) {
+                    identity(showsConnection: true)
+                    identity(showsConnection: false)
+                }
+                .foregroundStyle(AdaptiveColors.notchSurfaceSecondaryText)
+            } trailing: {
+                controls
+            }
+        } else {
+            HStack(spacing: DroppySpacing.xsm) {
+                Group {
+                    if context.isCompact {
+                        // Narrow: the battery is the phone's status, in the title's place, and the switch takes the rest.
+                        ViewThatFits(in: .horizontal) {
+                            battery(showsLevel: true)
+                            battery(showsLevel: false)
+                        }
+                    } else {
+                        identity(showsConnection: true)
+                    }
+                }
+                .foregroundStyle(AdaptiveColors.notchSurfaceSecondaryText)
+                Spacer(minLength: 0)
+                controls
+            }
+            .frame(height: context.layout.metrics.headerHeight)
+        }
+    }
+
+    private func identity(showsConnection: Bool) -> some View {
         HStack(spacing: DroppySpacing.xsm) {
-            if context.isCompact {
-                // Narrow: the battery is the phone's status, in the title's place, and the switch takes the rest.
-                if let battery = droplet.phone?.battery {
-                    BatteryRing(level: battery.level, charging: battery.charging, size: 14, lineWidth: 2.5)
+            Image(systemName: "iphone")
+                .font(.system(size: 12, weight: .medium))
+            Text(droplet.phone?.name ?? "Phone")
+                .font(.system(size: 12, weight: .semibold))
+                .lineLimit(1)
+            if showsConnection, let phone = droplet.phone {
+                ConnectionLabel(phone: phone)
+            }
+        }
+    }
+
+    @ViewBuilder private func battery(showsLevel: Bool) -> some View {
+        if let battery = droplet.phone?.battery {
+            HStack(spacing: DroppySpacing.xsm) {
+                BatteryRing(level: battery.level, charging: battery.charging, size: 14, lineWidth: 2.5)
+                if showsLevel {
                     Text("\(battery.level)%")
                         .font(.system(size: 12, weight: .semibold))
                         .monospacedDigit()
-                } else {
-                    Image(systemName: "iphone").font(.system(size: 12, weight: .medium))
-                }
-            } else {
-                Image(systemName: "iphone")
-                    .font(.system(size: 12, weight: .medium))
-                Text(droplet.phone?.name ?? "Phone")
-                    .font(.system(size: 12, weight: .semibold))
-                    .lineLimit(1)
-                if let phone = droplet.phone {
-                    ConnectionLabel(phone: phone)
                 }
             }
-            Spacer(minLength: 0)
-            if !context.isCompact, droplet.phone != nil {
-                Button { droplet.ringPhone() } label: {
-                    Image(systemName: droplet.isRingingPhone ? "bell.slash.fill" : "bell.and.waves.left.and.right")
-                }
-                .buttonStyle(DroppyCircleButtonStyle(size: 20))
-                .help(droplet.isRingingPhone ? "Stop ringing" : "Ring phone")
-                .accessibilityLabel(droplet.isRingingPhone ? "Stop ringing" : "Ring phone")
-                if let hotspot = droplet.phone?.hotspot {
-                    let on = droplet.hotspotRequested ?? hotspot.enabled
-                    Button { droplet.toggleHotspot() } label: {
-                        Image(systemName: "personalhotspot").foregroundStyle(on ? Color.blue : AdaptiveColors.notchSurfaceSecondaryText)
-                    }
-                    .buttonStyle(DroppyCircleButtonStyle(size: 20))
-                    .opacity(droplet.hotspotRequested == nil ? 1 : 0.5)
-                    .disabled(droplet.hotspotRequested != nil)
-                    .help(on ? "Hotspot on\(hotspot.ssid.map { " (\($0))" } ?? ""): click to turn off" : "Turn on the hotspot and join it")
-                    .accessibilityLabel(on ? "Turn off hotspot" : "Turn on hotspot")
-                }
-                if let dnd = droplet.phone?.dnd {
-                    Button { droplet.setPhoneDND(!dnd) } label: {
-                        Image(systemName: dnd ? "moon.fill" : "moon").foregroundStyle(dnd ? Color.indigo : AdaptiveColors.notchSurfaceSecondaryText)
-                    }
-                    .buttonStyle(DroppyCircleButtonStyle(size: 20))
-                    .help(dnd ? "Do Not Disturb is on: click to turn off" : "Turn on Do Not Disturb")
-                    .accessibilityLabel(dnd ? "Turn off Do Not Disturb" : "Turn on Do Not Disturb")
-                }
-                AppsMenu(droplet: droplet)
-            }
+        } else {
+            Image(systemName: "iphone").font(.system(size: 12, weight: .medium))
+        }
+    }
+
+    /// The page switch, then everything that acts on the phone behind one options disc (not in a row of widgets).
+    private var controls: some View {
+        HStack(spacing: DroppySpacing.xsm) {
             if droplet.isConnected, droplet.phone != nil {
                 PageSwitch(droplet: droplet)
+                if !context.isCompact {
+                    PhoneOptions(droplet: droplet)
+                }
             }
         }
-        .foregroundStyle(AdaptiveColors.notchSurfaceSecondaryText)
-        .droppyFlatGlassControls()
-        .frame(height: 24)
+        .droppyWashControlSize(context.headerWashControlSize)
     }
+
+    /// How far the controls reach from the card's edge beside the camera: four 24pt choices and the options disc.
+    static let controlsWidth = CGFloat(GossipDroplet.Page.allCases.count) * DroppyWashChoiceButtonStyle.height
+        + CGFloat(GossipDroplet.Page.allCases.count - 1) * DroppyWashChoiceButtonStyle.spacing
+        + DroppySpacing.xsm + DroppyWashSize.header
 }
 
 /// How the phone is reached: a green dot on the local network, blue through the relay, grey when it is not.
@@ -269,35 +292,24 @@ private struct ConnectionLabel: View {
     }
 }
 
-/// Three small discs in one track, as in OpenChamber's widget: the page showing is green.
+/// Droppy's choice discs, Pomodoro's Focus / Break: the page showing is green.
 private struct PageSwitch: View {
     @ObservedObject var droplet: GossipDroplet
 
     var body: some View {
-        HStack(spacing: 2) {
+        HStack(spacing: DroppyWashChoiceButtonStyle.spacing) {
             segment(.home, symbol: "house", label: "Phone")
             segment(.notifications, symbol: "bell", label: "Notifications")
             segment(.messages, symbol: "message", label: "Messages")
             segment(.clipboard, symbol: "doc.on.clipboard", label: "Clipboard")
         }
-        .padding(2)
-        .background(AdaptiveColors.notchSurfaceCardFill, in: Capsule())
     }
 
     private func segment(_ page: GossipDroplet.Page, symbol: String, label: String) -> some View {
-        let selected = droplet.page == page
-        return Button { droplet.select(page) } label: {
-            Image(systemName: symbol).font(.system(size: 10, weight: .semibold))
-        }
-        .buttonStyle(DroppyCircleButtonStyle(
-            size: 20,
-            destructive: false,
-            solidFill: selected ? Color.green.opacity(0.24) : Color.clear,
-            foregroundColorOverride: selected ? .green : AdaptiveColors.notchSurfaceTertiaryText
-        ))
-        .help(label)
-        .accessibilityLabel(label)
-        .accessibilityAddTraits(selected ? .isSelected : [])
+        Button { droplet.select(page) } label: { Image(systemName: symbol) }
+            .buttonStyle(DroppyWashChoiceButtonStyle(isSelected: droplet.page == page, accent: .green, isIconOnly: true))
+            .help(label)
+            .accessibilityLabel(label)
     }
 }
 
@@ -419,7 +431,7 @@ private struct NotificationRow: View {
                         .help("Dismiss on phone")
                         .accessibilityLabel("Dismiss \(notification.headline)")
                 }
-                .buttonStyle(DroppyCircleButtonStyle(size: 20))
+                .buttonStyle(DroppyWashCircleButtonStyle(diameter: DroppyWashSize.row))
             } else {
                 if let picture = droplet.picture(for: notification) {
                     Image(nsImage: picture).resizable().aspectRatio(contentMode: .fill)
@@ -440,7 +452,6 @@ private struct NotificationRow: View {
         .background(hovering ? AdaptiveColors.notchSurfaceCardFill : Color.clear,
                     in: RoundedRectangle(cornerRadius: DroppyRadius.small, style: .continuous))
         .onHover { hovering = $0 }
-        .droppyFlatGlassControls()
         .accessibilityElement(children: .contain)
         .accessibilityAction(named: "Open") { droplet.open(notification) }
         .accessibilityAction(named: "Dismiss on phone") { droplet.dismiss(notification) }
@@ -479,7 +490,6 @@ struct LiveRow: View {
         }
         .padding(DroppySpacing.sm)
         .background(AdaptiveColors.notchSurfaceCardFill, in: RoundedRectangle(cornerRadius: DroppyRadius.medium, style: .continuous))
-        .droppyFlatGlassControls()
     }
 }
 
@@ -609,47 +619,52 @@ struct PhoneMenu: View {
     }
 }
 
-/// The phone's screen or one of its apps on the Mac: the whole screen, the apps that notified last, then every app.
-private struct AppsMenu: View {
+/// Everything that acts on the phone itself, in Droppy's Liquid menu: ring it, its hotspot and Do Not Disturb, then its
+/// screen or one of its apps on the Mac (the apps that notified last, then every app).
+private struct PhoneOptions: View {
     @ObservedObject var droplet: GossipDroplet
 
     var body: some View {
-        Menu {
-            Button("Mirror the screen…") { droplet.openInGossip("mirror") }
-            let recent = droplet.recentApps
-            if !recent.isEmpty {
-                Section("Recent") {
-                    ForEach(recent) { item($0) }
-                }
-            }
-            if let apps = droplet.phoneApps, !apps.isEmpty {
-                Menu("All apps") {
-                    ForEach(apps.sorted { $0.label.localizedCaseInsensitiveCompare($1.label) == .orderedAscending }) { item($0) }
-                }
-            }
-        } label: {
-            Image(systemName: "rectangle.on.rectangle")
-                .font(.system(size: 9, weight: .semibold))
-                .frame(width: 20, height: 20)
-                .background(AdaptiveColors.notchSurfaceCardFill, in: Circle())
-                .contentShape(Circle())
-        }
-        .menuStyle(.button)
-        .buttonStyle(.plain)
-        .menuIndicator(.hidden)
-        .fixedSize()
-        .help("Mirror the phone or open one of its apps on the Mac")
-        .accessibilityLabel("Phone screen and apps")
+        DropletOptionsButton("Phone options") { items }
     }
 
-    private func item(_ app: PhoneApp) -> some View {
-        Button { droplet.openOnMac(app.package) } label: {
-            if let icon = droplet.menuIcon(app.package) {
-                Label { Text(app.label) } icon: { Image(nsImage: icon) }
-            } else {
-                Text(app.label)
-            }
+    private var items: [DropletLiquidMenuItem] {
+        let ringing = droplet.isRingingPhone
+        var items = [
+            DropletLiquidMenuItem(title: ringing ? "Stop ringing" : "Ring phone",
+                                  systemImage: ringing ? "bell.slash.fill" : "bell.and.waves.left.and.right.fill") {
+                droplet.ringPhone()
+            },
+        ]
+        if let hotspot = droplet.phone?.hotspot {
+            items.append(DropletLiquidMenuItem(
+                title: hotspot.ssid.map { "Hotspot (\($0))" } ?? "Hotspot", systemImage: "personalhotspot",
+                isSelected: droplet.hotspotRequested ?? hotspot.enabled, isEnabled: droplet.hotspotRequested == nil
+            ) { droplet.toggleHotspot() })
         }
+        if let dnd = droplet.phone?.dnd {
+            items.append(DropletLiquidMenuItem(title: "Do Not Disturb", systemImage: "moon.fill", isSelected: dnd) {
+                droplet.setPhoneDND(!dnd)
+            })
+        }
+        items.append(DropletLiquidMenuItem(title: "Mirror the screen…", systemImage: "rectangle.on.rectangle",
+                                           beginsGroup: true) { droplet.openInGossip("mirror") })
+        let recent = droplet.recentApps
+        for (index, app) in recent.enumerated() {
+            items.append(item(app, beginsGroup: index == 0, groupTitle: index == 0 ? "Recent" : nil))
+        }
+        if let apps = droplet.phoneApps, !apps.isEmpty {
+            let sorted = apps.sorted { $0.label.localizedCaseInsensitiveCompare($1.label) == .orderedAscending }
+            items.append(DropletLiquidMenuItem(title: "All apps", systemImage: "square.grid.2x2.fill",
+                                               beginsGroup: recent.isEmpty, children: sorted.map { item($0) }))
+        }
+        return items
+    }
+
+    private func item(_ app: PhoneApp, beginsGroup: Bool = false, groupTitle: String? = nil) -> DropletLiquidMenuItem {
+        DropletLiquidMenuItem(id: app.package, title: app.label,
+                              icon: droplet.menuIcon(app.package).map { .image($0) } ?? .symbol("app.fill"),
+                              beginsGroup: beginsGroup, groupTitle: groupTitle) { droplet.openOnMac(app.package) }
     }
 }
 
@@ -679,13 +694,13 @@ struct GossipSettings: View {
                 DropletControlRow(title: pauseTitle) {
                     if droplet.announcementsPausedUntil != nil {
                         Button("Resume") { droplet.pauseAnnouncements(for: nil) }
-                            .buttonStyle(DroppyQuietButtonStyle(size: .small))
+                            .buttonStyle(.bordered)
                     } else {
                         HStack(spacing: DroppySpacing.xs) {
                             Button("1 hour") { droplet.pauseAnnouncements(for: 3600) }
                             Button("Until tomorrow") { droplet.pauseAnnouncements(for: untilTomorrow) }
                         }
-                        .buttonStyle(DroppyQuietButtonStyle(size: .small))
+                        .buttonStyle(.bordered)
                     }
                 }
                 DropletSliderRow(
@@ -716,12 +731,10 @@ struct GossipSettings: View {
                     // Only the apps that do not announce; the rest are switched on the apps page.
                     ForEach(droplet.appExceptions, id: \.self) { package in
                         SettingsAppRow(icon: droplet.appIcons[package], name: droplet.appName(package)) {
-                            Picker(droplet.appName(package), selection: mode(for: package)) {
-                                Text(AppMode.show.rawValue).tag(AppMode.show)
-                                Text(AppMode.hide.rawValue).tag(AppMode.hide)
-                            }
-                            .labelsHidden()
-                            .pickerStyle(.menu)
+                            DropletLiquidMenuPicker(droplet.appName(package), selection: mode(for: package), options: [
+                                SettingsPickerOption(id: AppMode.show, title: AppMode.show.rawValue, icon: "eye.fill"),
+                                SettingsPickerOption(id: AppMode.hide, title: AppMode.hide.rawValue, icon: "eye.slash.fill"),
+                            ])
                             .fixedSize()
                             Button { mode(for: package).wrappedValue = .announce } label: {
                                 Image(systemName: "minus.circle.fill").font(.system(size: 14))
@@ -745,7 +758,7 @@ struct GossipSettings: View {
             DropletSettingsCard {
                 DropletControlRow(title: "Pair a new phone") {
                     Button("Pair…") { droplet.openInGossip("pair") }
-                        .buttonStyle(DroppyQuietButtonStyle(size: .small))
+                        .buttonStyle(.bordered)
                 }
             }
         }

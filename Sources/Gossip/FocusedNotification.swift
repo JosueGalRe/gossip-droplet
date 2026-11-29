@@ -25,13 +25,13 @@ struct FocusedNotification: View {
             options: [.usesLineFragmentOrigin, .usesFontLeading],
             attributes: [.font: bodyFont]
         )
-        var height: CGFloat = 16 + 24 + 8   // insets, the widget's header, spacing
-        height += 22 + 8                      // back, app and time
+        var height: CGFloat = 16 + DroppyWidgetMetrics.single.headerHeight + 8   // insets, the widget's header, spacing
+        height += DroppyWashSize.row + 8      // back, app and time
         height += max(32, 17 + 2 + ceil(measured.height / lineHeight) * lineHeight)
         if let picture, picture.size.width > 0 {
             height += 8 + pictureHeight(picture)
         }
-        if QuickActions.hasAny(notification) { height += 8 + 28 }
+        if QuickActions.hasAny(notification) { height += 8 + DroppyWashSize.row }
         if notification.hasReply { height += 8 + 28 }
         return min(maxHeight, ceil(height))
     }
@@ -44,7 +44,6 @@ struct FocusedNotification: View {
         VStack(alignment: .leading, spacing: DroppySpacing.sm) {
             HStack(spacing: DroppySpacing.xsm) {
                 Button { droplet.unfocus() } label: { Image(systemName: "chevron.left") }
-                    .buttonStyle(DroppyCircleButtonStyle(size: 20))
                     .help("All notifications")
                     .accessibilityLabel("All notifications")
                 AppIcon(image: droplet.icon(for: notification), size: 14)
@@ -58,16 +57,15 @@ struct FocusedNotification: View {
                 Spacer(minLength: 0)
                 if droplet.canOpenOnMac(notification.appPackage) {
                     Button { droplet.openOnMac(notification.appPackage) } label: { Image(systemName: "macwindow") }
-                        .buttonStyle(DroppyCircleButtonStyle(size: 20))
                         .help("Open \(notification.appName) on the Mac")
                         .accessibilityLabel("Open \(notification.appName) on the Mac")
                 }
                 Button { droplet.dismiss(notification) } label: { Image(systemName: "xmark") }
-                    .buttonStyle(DroppyCircleButtonStyle(size: 20))
                     .help("Dismiss on phone")
                     .accessibilityLabel("Dismiss on phone")
             }
-            .frame(height: 22)
+            .buttonStyle(DroppyWashCircleButtonStyle(diameter: DroppyWashSize.row))
+            .frame(height: DroppyWashSize.row)
 
             ScrollView(.vertical, showsIndicators: false) {
                 VStack(alignment: .leading, spacing: DroppySpacing.sm) {
@@ -111,7 +109,7 @@ struct FocusedNotification: View {
                         .onSubmit { droplet.sendReply() }
                         .onExitCommand { droplet.unfocus() }
                     Button("Send") { droplet.sendReply() }
-                        .buttonStyle(DroppyAccentButtonStyle(size: .small))
+                        .buttonStyle(DroppyWashPillButtonStyle(height: DroppyWashSize.row, tone: .accent(AdaptiveColors.selectionBlueAuto)))
                         .disabled(droplet.replyText.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
                 .padding(.horizontal, DroppySpacing.smd)
@@ -120,7 +118,6 @@ struct FocusedNotification: View {
                 .padding(.leading, 40)
             }
         }
-        .droppyFlatGlassControls()
         .onAppear { replyFocused = notification.hasReply }
     }
 }

@@ -44,12 +44,14 @@ struct NotificationCard: View {
     private static let bodyFont = NSFont.systemFont(ofSize: 12)
     static var lineHeight: CGFloat { ceil(bodyFont.ascender - bodyFont.descender + bodyFont.leading) }
 
-    /// Measures the body at the card's real text width (the card is the notch's width plus 120 a side, less its 48pt
-    /// insets; the island's is narrower) and asks for the height that shows what this shape shows, plus the picture
-    /// when open and a row when there is something to do in a click.
+    /// Measures the body at the card's real text width (under a notch the card is its width plus 120 a side, less its
+    /// 48pt insets; an island's, the camera island's included, is Droppy's interactive island less its 16pt insets) and
+    /// asks for the height that shows what this shape shows, plus the picture when open and a row when there is
+    /// something to do in a click.
     static func layout(for notification: PhoneNotification, geometry: DropletNotchGeometry, picture: NSImage?,
                        expanded: Bool) -> Layout {
-        let contentWidth = geometry.isHardwareNotch ? geometry.closedWidth + 144 : 208
+        let contentWidth = geometry.compactShell.usesNotchStyle
+            ? geometry.closedWidth + 144 : DroppyLiveActivityMetrics.interactiveIslandWidth - 32
         let buttons: CGFloat = expanded ? 80 : 52
         let textWidth = max(120, contentWidth - 36 - buttons - 8 - (!expanded && picture != nil ? 48 : 0))
         let measured = (notification.body as NSString).boundingRect(
@@ -66,7 +68,7 @@ struct NotificationCard: View {
             pictureHeight = min(160, (contentWidth - 36) * picture.size.height / picture.size.width)
             height += 8 + pictureHeight
         }
-        if QuickActions.hasAny(notification) { height += 8 + 28 }
+        if QuickActions.hasAny(notification) { height += 8 + DroppyWashSize.row }
         return Layout(bodyLines: bodyLines, measuredLines: measuredLines, scrolls: expanded && measuredLines > maxLines,
                       pictureHeight: pictureHeight, height: ceil(height))
     }
@@ -115,7 +117,7 @@ struct NotificationCard: View {
                         .help("Dismiss on phone")
                         .accessibilityLabel("Dismiss on phone")
                 }
-                .buttonStyle(DroppyCircleButtonStyle(size: 24))
+                .buttonStyle(DroppyWashCircleButtonStyle(diameter: DroppyWashSize.row))
             }
             if expanded, layout.pictureHeight > 0, let picture = droplet.picture(for: notification) {
                 Image(nsImage: picture).resizable().aspectRatio(contentMode: .fit)
@@ -127,9 +129,9 @@ struct NotificationCard: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     QuickActions(droplet: droplet, notification: notification, limit: expanded ? 8 : 3)
                 }
+                .droppyScrollEdgeFade(.horizontal)
             }
         }
-        .droppyFlatGlassControls()
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .contentShape(Rectangle())
         .onTapGesture { droplet.toggleHUDExpanded() }
@@ -183,8 +185,8 @@ struct CallCard: View {
                 Spacer(minLength: 0)
                 ForEach(notification.actions ?? [], id: \.self) { action in
                     Button(action.title) { droplet.perform(action, on: notification) }
-                        .buttonStyle(isDecline(action) ? AnyButtonStyle(DroppyQuietButtonStyle(size: .small))
-                                                       : AnyButtonStyle(DroppyAccentButtonStyle(color: .green, size: .small)))
+                        .buttonStyle(DroppyWashPillButtonStyle(height: DroppyWashSize.row,
+                                                               tone: isDecline(action) ? .neutral : .accent(.green)))
                 }
             }
         }
@@ -195,17 +197,6 @@ struct CallCard: View {
         let title = action.title.lowercased()
         return ["decline", "rechazar", "hang up", "colgar", "end", "finalizar"].contains { title.contains($0) }
     }
-}
-
-/// Lets the call card pick a style per button.
-struct AnyButtonStyle: ButtonStyle {
-    private let make: (Configuration) -> AnyView
-
-    init<S: ButtonStyle>(_ style: S) {
-        make = { AnyView(style.makeBody(configuration: $0)) }
-    }
-
-    func makeBody(configuration: Configuration) -> some View { make(configuration) }
 }
 
 /// Low battery, the way Droppy's own battery HUD reads: a red battery on the left wing, the level on the right.
@@ -247,6 +238,8 @@ struct ActivityLeading: View {
 /// The right wing: a progress ring, a running time, or the waveform of playing media.
 struct ActivityTrailing: View {
     @ObservedObject var droplet: GossipDroplet
+    /// How far the ring moves into the row's round end, where Droppy's own rings sit.
+    var ringShift: CGFloat = 0
 
     var body: some View {
         Group {
@@ -260,6 +253,7 @@ struct ActivityTrailing: View {
                             .rotationEffect(.degrees(-90))
                     }
                     .frame(width: DroppyLiveActivityMetrics.progressRingSize, height: DroppyLiveActivityMetrics.progressRingSize)
+                    .offset(x: ringShift)
                 } else if notification.live?.chronometerDate != nil {
                     LiveTime(live: notification.live)
                 } else {
