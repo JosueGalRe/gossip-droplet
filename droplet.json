@@ -1,7 +1,7 @@
 {
   "id": "gossip",
   "name": "Gossip",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "summary": "Your Android phone in the notch, via Gossip",
   "description": "Shows the notifications, battery, media, SMS conversations and clipboard history of the Android phone paired with the Gossip Mac app. Announces new notifications in the notch, replies to and dismisses them, rings the phone, controls its media, and opens Gossip's mirroring and pairing. Needs the Gossip fork with its Droppy bridge running on this Mac.",
   "category": "Productivity",
