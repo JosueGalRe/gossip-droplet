@@ -22,13 +22,13 @@ struct HomePage: View {
     private var full: some View {
         let latest = droplet.visibleNotifications.filter { $0.live == nil }
         let live = droplet.homeShowsLive, media = droplet.homeShowsMedia
-        // The page's body less the live (40) and media (60) tiles with their gaps; a row is 33 and a 2 gap. Neither
+        // The page's body less the live (40) and media tiles with their gaps; a row is 33 and a 2 gap. Neither
         // tile: three rows; one: two rows or one; both: none.
-        let room = pageBodyHeight - (live ? 48 : 0) - (media ? 68 : 0)
+        let room = pageBodyHeight - (live ? 48 : 0) - (media ? MediaTile.height + DroppySpacing.sm : 0)
         let rows = GossipDroplet.rows(fitting: room)
         return HStack(alignment: .top, spacing: DroppySpacing.sm) {
             StatusTile(droplet: droplet, notifications: latest.count)
-                .frame(width: 140)
+                .frame(width: context.availableSize.width / 3)
             VStack(alignment: .leading, spacing: DroppySpacing.sm) {
                 if let first = droplet.liveNotifications.first {
                     LiveTile(droplet: droplet, notification: first)
@@ -267,6 +267,9 @@ struct LiveLine: View {
 private struct MediaTile: View {
     @ObservedObject var droplet: GossipDroplet
 
+    /// The artwork row and the volume row, 2 apart, inside the tile's padding.
+    static let height = 2 * DroppySpacing.xsm + 28 + 2 + DroppyWashSize.row
+
     var body: some View {
         if let media = droplet.currentMedia {
             Tile(verticalPadding: DroppySpacing.xsm) {
@@ -304,11 +307,10 @@ private struct MediaTile: View {
                         Button { droplet.volume(up: true) } label: { Image(systemName: "speaker.wave.2.fill") }
                             .accessibilityLabel("Volume up")
                     }
-                    // Smaller than any wash size, so the tile keeps its 60 under the transport.
-                    .buttonStyle(DroppyWashCircleButtonStyle(diameter: 16, glyphSize: 8))
+                    .buttonStyle(DroppyWashCircleButtonStyle(diameter: DroppyWashSize.row))
                 }
             }
-            .frame(height: 60)
+            .frame(height: Self.height)
         }
     }
 }
