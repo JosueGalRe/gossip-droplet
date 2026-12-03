@@ -219,23 +219,18 @@ struct BatteryStrip: View {
 
 // MARK: - Live activity
 
-/// The compact activity's left wing: the live notification's photo or icon, or the playing media's artwork.
+/// The compact activity's left wing: the live notification's photo or icon.
 struct ActivityLeading: View {
     @ObservedObject var droplet: GossipDroplet
 
     var body: some View {
-        switch droplet.activityFocus {
-        case .live(let notification):
+        if let notification = droplet.activityNotification {
             SenderAvatar(droplet: droplet, notification: notification, size: DroppyLiveActivityMetrics.iconSize + 5)
-        case .media(let deviceID, _):
-            MediaArtwork(image: droplet.artwork(for: deviceID), size: DroppyLiveActivityMetrics.iconSize + 5)
-        case nil:
-            EmptyView()
         }
     }
 }
 
-/// The right wing: a progress ring, a running time, or the waveform of playing media.
+/// The right wing: a progress ring, a running time, or the call or live symbol.
 struct ActivityTrailing: View {
     @ObservedObject var droplet: GossipDroplet
     /// How far the ring moves into the row's round end, where Droppy's own rings sit.
@@ -243,8 +238,7 @@ struct ActivityTrailing: View {
 
     var body: some View {
         Group {
-            switch droplet.activityFocus {
-            case .live(let notification):
+            if let notification = droplet.activityNotification {
                 if let fraction = notification.live?.fraction {
                     ZStack {
                         Circle().stroke(AdaptiveColors.notchSurfaceCardFill, lineWidth: DroppyLiveActivityMetrics.progressRingLineWidth)
@@ -260,11 +254,6 @@ struct ActivityTrailing: View {
                     Image(systemName: notification.live?.isCall == true ? "phone.fill" : "dot.radiowaves.left.and.right")
                         .foregroundStyle(notification.live?.isCall == true ? Color.green : AdaptiveColors.notchSurfacePrimaryText)
                 }
-            case .media:
-                Image(systemName: "waveform")
-                    .foregroundStyle(AdaptiveColors.notchSurfacePrimaryText)
-            case nil:
-                EmptyView()
             }
         }
         .font(.system(size: DroppyLiveActivityMetrics.iconSize, weight: .medium))

@@ -1026,36 +1026,14 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
 
     // MARK: Live activity and lock screen
 
-    /// What the compact activity shows: a call or another live notification first, else the playing media.
-    enum ActivitySubject {
-        case live(PhoneNotification)
-        case media(deviceID: String, playing: NowPlaying)
-    }
-
-    var activityFocus: ActivitySubject? {
-        if let live = liveNotifications.first { return .live(live) }
-        if let media = currentMedia, media.playing.isPlaying { return .media(deviceID: media.deviceID, playing: media.playing) }
-        return nil
-    }
+    /// What the compact activity shows: a call or another live notification. The phone's music has none of its own:
+    /// Gossip's Mac app makes it this Mac's Now Playing, so it is Droppy's own music row.
+    var activityNotification: PhoneNotification? { liveNotifications.first }
 
     private func publishActivity() {
-        switch activityFocus {
-        case .live(let notification):
-            activitySubject.send(LiveActivityState(
-                priority: .status,
-                accessibilityTitle: "\(notification.appName): \(notification.headline)"
-            ))
-        case .media(_, let playing):
-            // Gossip's Mac app makes the phone's song this Mac's Now Playing, so Droppy's own row shows it; this one stands
-            // down beside it and only shows when Droppy's music row doesn't.
-            activitySubject.send(LiveActivityState(
-                priority: .ambient,
-                kind: .nowPlaying,
-                accessibilityTitle: "Phone playing \(playing.title) by \(playing.artist)"
-            ))
-        case nil:
-            activitySubject.send(nil)
-        }
+        activitySubject.send(activityNotification.map { notification in
+            LiveActivityState(priority: .status, accessibilityTitle: "\(notification.appName): \(notification.headline)")
+        })
     }
 
     private func publishLockScreen() {
@@ -1249,7 +1227,7 @@ extension GossipDroplet: LiveActivityProviding {
     /// Droppy does not mount it: hovering the activity opens the shelf, where the media widget has the controls.
     public func makeExpanded(context: LiveActivityContext) -> AnyView {
         AnyView(
-            Text(activityTitle)
+            Text(activityNotification?.headline ?? "")
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(AdaptiveColors.notchSurfacePrimaryText)
                 .frame(width: context.availableWidth, height: DroppyLiveActivityMetrics.cardContentHeight)
@@ -1257,14 +1235,6 @@ extension GossipDroplet: LiveActivityProviding {
     }
 
     public func makeCompanionCompact(context: CompactLiveActivityContext) -> AnyView { makeCompactTrailing(context: context) }
-
-    private var activityTitle: String {
-        switch activityFocus {
-        case .live(let notification): notification.headline
-        case .media(_, let playing): playing.title
-        case nil: ""
-        }
-    }
 
     public func makeCompanionDetail(context: LiveActivityContext) -> AnyView? { nil }
 }
