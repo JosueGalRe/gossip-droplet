@@ -1274,7 +1274,8 @@ extension GossipDroplet: LockScreenStatusProviding {
 }
 
 extension GossipDroplet: MediaPlayerIntegrating {
-    /// Gossip's Mac app stands in for the phone: it publishes no Now Playing of its own, so the feed is the session.
+    /// Gossip's Mac app is the phone's Now Playing session on this Mac while this droplet is connected (Droppy's player
+    /// follows the system's Now Playing app); the feed fills in the queue, shuffle, repeat and the phone's artwork.
     public var mediaPlayerDescriptor: DropletMediaPlayerDescriptor {
         DropletMediaPlayerDescriptor(
             displayName: "Gossip",
