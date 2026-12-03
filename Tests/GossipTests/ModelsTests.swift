@@ -98,10 +98,11 @@ struct PastNotificationTests {
 
 struct MediaExtrasTests {
     @Test func decodesTheForksExtrasAndToleratesTheirAbsence() throws {
-        let full = #"{"title":"T","artist":"A","isPlaying":true,"positionMs":0,"durationMs":1,"packageName":"p","volume":40,"shuffle":true,"repeat":"one","queue":[{"id":"1","title":"S","artist":"","current":true}]}"#
+        let full = #"{"title":"T","artist":"A","isPlaying":true,"positionMs":0,"durationMs":1,"packageName":"p","volume":40,"shuffle":true,"repeat":"one","queue":[{"id":"1","title":"S","artist":"","current":true,"art":"AAAA"}]}"#
         let playing = try JSONDecoder().decode(NowPlaying.self, from: Data(full.utf8))
         #expect(playing.volume == 40 && playing.shuffle == true && playing.repeatMode == "one")
         #expect(playing.queue?.first?.current == true)
+        #expect(playing.queue?.first?.art == "AAAA")
         let bare = #"{"title":"T","artist":"A","isPlaying":false,"positionMs":0,"durationMs":0,"packageName":"p"}"#
         let old = try JSONDecoder().decode(NowPlaying.self, from: Data(bare.utf8))
         #expect(old.volume == nil && old.queue == nil)

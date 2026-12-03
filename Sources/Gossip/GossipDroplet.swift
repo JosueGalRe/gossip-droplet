@@ -589,6 +589,7 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
             repeatMode: playing.repeatMode.flatMap(DropletMediaRepeatMode.init(rawValue:)) ?? .off,
             queue: (playing.queue ?? []).map { entry in
                 DropletMediaQueueItem(id: entry.id, title: entry.title, artist: entry.artist,
+                                      artworkData: entry.art.flatMap { Data(base64Encoded: $0) },
                                       isCurrent: entry.current, isUpcoming: !entry.current)
             },
             queueStatusMessage: playing.queue == nil ? "The phone's player shares no queue" : nil,

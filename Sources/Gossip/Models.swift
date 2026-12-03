@@ -159,6 +159,8 @@ struct NowPlaying: Decodable, Equatable {
         let title: String
         let artist: String
         let current: Bool
+        /// A small cover (48 px JPEG, base64), when the phone's player gives one.
+        var art: String? = nil
     }
 
     private enum CodingKeys: String, CodingKey {
