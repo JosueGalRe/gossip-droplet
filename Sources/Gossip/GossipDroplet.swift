@@ -1046,9 +1046,11 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
                 accessibilityTitle: "\(notification.appName): \(notification.headline)"
             ))
         case .media(_, let playing):
-            // Not `.nowPlaying`: that is the Mac's own, and Droppy would hide the phone's behind it.
+            // Gossip's Mac app makes the phone's song this Mac's Now Playing, so Droppy's own row shows it; this one stands
+            // down beside it and only shows when Droppy's music row doesn't.
             activitySubject.send(LiveActivityState(
                 priority: .ambient,
+                kind: .nowPlaying,
                 accessibilityTitle: "Phone playing \(playing.title) by \(playing.artist)"
             ))
         case nil:
