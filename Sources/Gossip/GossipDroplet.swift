@@ -592,17 +592,8 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
                                       artworkData: entry.art.flatMap { Data(base64Encoded: $0) },
                                       isCurrent: entry.current, isUpcoming: !entry.current)
             },
-            queueStatusMessage: playing.queue == nil ? "The phone's player shares no queue" : nil,
-            nowPlaying: DropletMediaNowPlaying(
-            title: playing.title,
-            artist: playing.artist,
-            isPlaying: playing.isPlaying,
-            duration: Double(playing.durationMs) / 1000,
-            elapsedTime: Double(playing.positionMs) / 1000,
-            playbackRate: playing.isPlaying ? 1 : 0,
-            timestamp: mediaReceivedAt[media.deviceID] ?? Date(),
-            artworkData: artworkData[media.deviceID]
-        )))
+            queueStatusMessage: playing.queue == nil ? "The phone's player shares no queue" : nil
+        ))
     }
 
     func volume(up: Bool) {
@@ -1247,12 +1238,13 @@ extension GossipDroplet: LockScreenStatusProviding {
 
 extension GossipDroplet: MediaPlayerIntegrating {
     /// Gossip's Mac app is the phone's Now Playing session on this Mac while this droplet is connected (Droppy's player
-    /// follows the system's Now Playing app); the feed fills in the queue, shuffle, repeat and the phone's artwork.
+    /// follows the system's Now Playing app), so there is no now-playing feed: a second one drew the song twice in the
+    /// notch. The droplet fills in the queue, shuffle and repeat, and takes the transport.
     public var mediaPlayerDescriptor: DropletMediaPlayerDescriptor {
         DropletMediaPlayerDescriptor(
             displayName: "Gossip",
             bundleIdentifiers: ["dev.vmd1.gossip.Gossip"],
-            capabilities: [.nowPlayingFeed, .customTransport, .shuffle, .repeatMode, .repeatOne, .queue, .queuePlayItem],
+            capabilities: [.customTransport, .shuffle, .repeatMode, .repeatOne, .queue, .queuePlayItem],
             symbolName: "iphone"
         )
     }
