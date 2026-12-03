@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.2.0] - 2026-12-02
+
+- Brought what the phone is playing into Droppy's own player: the Music widget, the floating player, the lock screen and lyrics, with play, pause, skip and seek sent back to the phone.
+- Enlarged the home page's volume buttons to Droppy's list-row size and sized the battery column to a third of the card.
+- Requires Droppy 17 with DroppyKit 1.31.
+
 ## [1.1.0] - 2026-11-29
 
 - Added a Clipboard page: what was copied on the phone, pinned first and then newest; a click copies it again.

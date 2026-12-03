@@ -16,7 +16,8 @@ you're doing.
   media and its SMS conversations.
 - **New notifications on the notch**, which you can reply to or dismiss right
   there. Each phone app can be switched to announce or stay quiet.
-- **Media controls** for whatever the phone is playing.
+- **Media controls** for whatever the phone is playing, also in Droppy's own
+  player: the Music widget, the floating player, the lock screen and lyrics.
 - **Ring the phone**, and open Gossip's mirroring and pairing.
 - The phone's battery on the **lock screen**, and a **Phone menu** in the
   menu bar.
@@ -26,7 +27,7 @@ you're doing.
 
 ## Requirements
 
-- [Droppy](https://getdroppy.app) 15.3 or later.
+- [Droppy](https://getdroppy.app) 17.0 or later.
 - [The Gossip fork](https://github.com/JosueGalRe/gossip#getting-the-fork)
   running on the same Mac and paired with your Android phone. Upstream
   Gossip doesn't have the bridge this droplet talks to.

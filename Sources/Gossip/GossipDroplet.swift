@@ -91,12 +91,15 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
     /// Decoded icons, avatars and pictures, by notification key and kind.
     private var images: [String: [String: NSImage]] = [:]
     private var artwork: [String: NSImage] = [:]
+    /// The same artwork as sent, for Droppy's player.
+    private var artworkData: [String: Data] = [:]
     /// When each device's now-playing state arrived, to advance its position while it plays.
     private var mediaReceivedAt: [String: Date] = [:]
     private var batteryLatches: [String: LowBatteryLatch] = [:]
     private var messagesViewers = 0
     private let activitySubject = CurrentValueSubject<LiveActivityState?, Never>(nil)
     private let lockScreenSubject = CurrentValueSubject<LockScreenStatusEntry?, Never>(nil)
+    private let mediaPlayerSubject = CurrentValueSubject<DropletMediaPlayerState, Never>(.empty)
     private let isSample: Bool
 
     public override init() {
@@ -143,6 +146,7 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
         if hudNotification != nil { host?.hud.dismiss(id: Self.notificationHUDID) }
         activitySubject.send(nil)
         lockScreenSubject.send(nil)
+        mediaPlayerSubject.send(.empty)
         host = nil
     }
 
@@ -163,10 +167,12 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
         nowPlaying = [:]
         images = [:]
         artwork = [:]
+        artworkData = [:]
         focusedKey = nil
         clipboardHistory = []
         publishActivity()
         publishLockScreen()
+        publishMediaPlayer()
     }
 
     private struct Kind: Decodable { let type: String }
@@ -263,15 +269,18 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
                 // Gossip sends artwork only when it changed; keep the last one otherwise.
                 if let base64 = playing.artworkBase64, let data = Data(base64Encoded: base64) {
                     artwork[media.deviceId] = NSImage(data: data)
+                    artworkData[media.deviceId] = data
                 }
                 nowPlaying[media.deviceId] = playing
                 mediaReceivedAt[media.deviceId] = Date()
             } else {
                 nowPlaying[media.deviceId] = nil
                 artwork[media.deviceId] = nil
+                artworkData[media.deviceId] = nil
                 mediaReceivedAt[media.deviceId] = nil
             }
             publishActivity()
+            publishMediaPlayer()
         case "messages.threads":
             if let list = try? decoder.decode(Threads.self, from: line) { threads = list.threads }
         case "apps":
@@ -488,8 +497,32 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
 
     func seek(toFraction fraction: Double) {
         guard let media = currentMedia, media.playing.durationMs > 0 else { return }
-        let ms = Int(Double(media.playing.durationMs) * min(1, max(0, fraction)))
-        client?.send(["type": "media", "action": media.playing.isPlaying ? "play" : "pause", "seekMs": ms])
+        seek(toMs: Int(Double(media.playing.durationMs) * min(1, max(0, fraction))))
+    }
+
+    private func seek(toMs ms: Int) {
+        guard let media = currentMedia, media.playing.durationMs > 0 else { return }
+        client?.send(["type": "media", "action": media.playing.isPlaying ? "play" : "pause",
+                      "seekMs": min(media.playing.durationMs, max(0, ms))])
+    }
+
+    /// The phone's song in Droppy's own player (Music widget, floating player, lock screen, lyrics), as Gossip's.
+    private func publishMediaPlayer() {
+        guard let media = currentMedia else {
+            mediaPlayerSubject.send(.empty)
+            return
+        }
+        let playing = media.playing
+        mediaPlayerSubject.send(DropletMediaPlayerState(nowPlaying: DropletMediaNowPlaying(
+            title: playing.title,
+            artist: playing.artist,
+            isPlaying: playing.isPlaying,
+            duration: Double(playing.durationMs) / 1000,
+            elapsedTime: Double(playing.positionMs) / 1000,
+            playbackRate: playing.isPlaying ? 1 : 0,
+            timestamp: mediaReceivedAt[media.deviceID] ?? Date(),
+            artworkData: artworkData[media.deviceID]
+        )))
     }
 
     func volume(up: Bool) {
@@ -1074,6 +1107,36 @@ extension GossipDroplet: LiveActivityProviding {
 extension GossipDroplet: LockScreenStatusProviding {
     public var lockScreenStatus: AnyPublisher<LockScreenStatusEntry?, Never> {
         lockScreenSubject.eraseToAnyPublisher()
+    }
+}
+
+extension GossipDroplet: MediaPlayerIntegrating {
+    /// Gossip's Mac app stands in for the phone: it publishes no Now Playing of its own, so the feed is the session.
+    public var mediaPlayerDescriptor: DropletMediaPlayerDescriptor {
+        DropletMediaPlayerDescriptor(
+            displayName: "Gossip",
+            bundleIdentifiers: ["dev.vmd1.gossip.Gossip"],
+            capabilities: [.nowPlayingFeed, .customTransport],
+            symbolName: "iphone"
+        )
+    }
+
+    public var mediaPlayerState: AnyPublisher<DropletMediaPlayerState, Never> {
+        mediaPlayerSubject.eraseToAnyPublisher()
+    }
+
+    public func performMediaTransport(_ command: DropletMediaTransportCommand) -> Bool {
+        guard client != nil, let current = currentMedia else { return false }
+        switch command {
+        case .togglePlayPause: media(current.playing.isPlaying ? "pause" : "play")
+        case .play: media("play")
+        case .pause: media("pause")
+        case .nextTrack: media("next")
+        case .previousTrack: media("previous")
+        case .seek(let seconds): seek(toMs: Int(seconds * 1000))
+        @unknown default: return false
+        }
+        return true
     }
 }
 
