@@ -18,10 +18,44 @@ struct GossipDevice: Decodable, Equatable, Identifiable {
     var dnd: Bool? = nil
     /// The phone's Instant Hotspot, when this Mac can see it (over the mesh or Bluetooth).
     var hotspot: Hotspot? = nil
+    /// A phone in Bluetooth range of this Mac.
+    var near: Bool? = nil
+    /// Whether the phone locks this Mac when it leaves; absent while Lock on Leave is off in Gossip on the Mac.
+    var lockOnLeave: Bool? = nil
+    /// How the phone is online, when it reports it.
+    var network: Network? = nil
 
     struct Hotspot: Decodable, Equatable {
         let enabled: Bool
         let ssid: String?
+    }
+
+    struct Network: Decodable, Equatable {
+        /// `wifi`, `cellular`, `ethernet` or `none`.
+        let transport: String
+        /// Signal bars, 0-4, when known.
+        let level: Int?
+
+        var symbol: String {
+            switch transport {
+            case "wifi": "wifi"
+            case "cellular": "cellularbars"
+            case "ethernet": "cable.connector"
+            default: "wifi.slash"
+            }
+        }
+
+        /// 0...1 for the symbol's variable value: the bars filled.
+        var fraction: Double? { level.map { Double(min(4, max(0, $0))) / 4 } }
+
+        var label: String {
+            switch transport {
+            case "wifi": "Wi-Fi"
+            case "cellular": "Cellular"
+            case "ethernet": "Ethernet"
+            default: "Offline"
+            }
+        }
     }
 
     var isPhone: Bool { type != "mac" }
@@ -114,6 +148,56 @@ struct NowPlaying: Decodable, Equatable {
     let durationMs: Int
     let packageName: String
     let artworkBase64: String?
+    /// The music stream's volume, 0-100; the rest only when the phone's player reports them.
+    var volume: Int? = nil
+    var shuffle: Bool? = nil
+    var repeatMode: String? = nil
+    var queue: [QueueEntry]? = nil
+
+    struct QueueEntry: Decodable, Equatable {
+        let id: String
+        let title: String
+        let artist: String
+        let current: Bool
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case title, artist, isPlaying, positionMs, durationMs, packageName, artworkBase64, volume, shuffle, queue
+        case repeatMode = "repeat"
+    }
+}
+
+/// A contact on the phone with a number, as Gossip's contact search finds it.
+struct PhoneContact: Decodable, Equatable, Identifiable {
+    let name: String
+    let number: String
+    let phoneId: String
+
+    var id: String { "\(phoneId)|\(number)" }
+}
+
+/// A notification that has left the phone, kept so the user can read it again: text only, and only for a day.
+struct PastNotification: Codable, Equatable, Identifiable {
+    let key: String
+    let appPackage: String
+    let appName: String
+    let title: String
+    let body: String
+    /// Seconds since 1970, when the phone posted it.
+    let date: Double
+
+    var id: String { key }
+    var headline: String { title.isEmpty ? appName : title }
+
+    static let limit = 100
+    static let maxAge: TimeInterval = 24 * 60 * 60
+
+    /// Newest first, one copy per key, nothing older than a day and at most `limit`.
+    static func adding(_ entry: PastNotification, to list: [PastNotification], now: Date = Date()) -> [PastNotification] {
+        let cutoff = now.timeIntervalSince1970 - maxAge
+        let kept = ([entry] + list.filter { $0.key != entry.key }).filter { $0.date >= cutoff }
+        return Array(kept.sorted { $0.date > $1.date }.prefix(limit))
+    }
 }
 
 /// A conversation in the phone's SMS app.

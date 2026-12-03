@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.3.0] - 2026-12-02
+
+- Added a shortcut that copies the phone's latest login code, and Droppy banners for copied codes, clipboard copies and errors in place of the notice card.
+- Offered the phone to AI apps connected to Droppy (status, notifications, login codes, clipboard, contacts, replies and texts), off until switched on in settings.
+- Added New message on the Messages page, with the recipient found among the phone's contacts as it is typed.
+- Kept a day of the notifications that left the phone under Earlier, with Clear, and added Snooze for 15 minutes, an hour or four hours.
+- Showed the phone's network and signal, and whether it is near this Mac, on the home page; added "Lock this Mac when it leaves" to the phone's options.
+- Brought the phone's queue, shuffle and repeat into Droppy's player, a volume track to the home page's player, and the playing app's icon on its artwork.
+- Requires the Gossip fork's matching Mac and Android apps for snooze, contacts, network, proximity, the queue and the volume track; with an older one those stay out of sight.
+
 ## [1.2.0] - 2026-12-02
 
 - Brought what the phone is playing into Droppy's own player: the Music widget, the floating player, the lock screen and lyrics, with play, pause, skip and seek sent back to the phone.

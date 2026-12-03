@@ -107,11 +107,13 @@ struct QuickActions: View {
 struct MediaArtwork: View {
     let image: NSImage?
     let size: CGFloat
+    /// The phone app playing it: in the corner of the art, or in its place when there is none.
+    var app: NSImage? = nil
 
     var body: some View {
         Group {
-            if let image {
-                Image(nsImage: image).resizable().aspectRatio(contentMode: .fill)
+            if let art = image ?? app {
+                Image(nsImage: art).resizable().aspectRatio(contentMode: .fill)
             } else {
                 Image(systemName: "music.note")
                     .font(.system(size: size * 0.5, weight: .medium))
@@ -122,6 +124,15 @@ struct MediaArtwork: View {
         }
         .frame(width: size, height: size)
         .clipShape(RoundedRectangle(cornerRadius: size * 0.22, style: .continuous))
+        .overlay(alignment: .bottomTrailing) {
+            if image != nil, let app {
+                Image(nsImage: app).resizable()
+                    .frame(width: size * 0.45, height: size * 0.45)
+                    .clipShape(RoundedRectangle(cornerRadius: size * 0.1, style: .continuous))
+                    .offset(x: 3, y: 3)
+                    .accessibilityHidden(true)
+            }
+        }
     }
 }
 
@@ -325,7 +336,7 @@ private struct NotificationsPage: View {
             compactBody
         } else if let focused = droplet.focusedNotification {
             FocusedNotification(droplet: droplet, notification: focused)
-        } else if droplet.visibleNotifications.isEmpty {
+        } else if droplet.visibleNotifications.isEmpty, droplet.visibleHistory.isEmpty {
             Message(text: droplet.showsNotifications ? "No notifications" : "Phone notifications are off")
         } else {
             NotificationList(droplet: droplet)
@@ -386,9 +397,80 @@ private struct NotificationList: View {
                             }
                         }
                     }
+                    let history = droplet.visibleHistory
+                    if !history.isEmpty {
+                        VStack(alignment: .leading, spacing: DroppySpacing.xs) {
+                            HStack(spacing: DroppySpacing.xsm) {
+                                Image(systemName: "clock.arrow.circlepath")
+                                    .font(.system(size: 11, weight: .medium))
+                                Text("Earlier")
+                                    .font(.system(size: 11, weight: .semibold))
+                                Spacer(minLength: 0)
+                                Button("Clear") { droplet.clearHistory() }
+                                    .buttonStyle(DroppyWashPillButtonStyle(height: DroppyWashSize.row))
+                                    .help("Forget the notifications that left the phone")
+                            }
+                            .foregroundStyle(AdaptiveColors.notchSurfaceSecondaryText)
+                            ForEach(history) { past in
+                                PastNotificationRow(droplet: droplet, past: past, now: timeline.date)
+                            }
+                        }
+                    }
                 }
             }
         }
+    }
+}
+
+/// A notification gone from the phone in the last day, to read again; its code can still be copied.
+private struct PastNotificationRow: View {
+    @ObservedObject var droplet: GossipDroplet
+    let past: PastNotification
+    let now: Date
+
+    var body: some View {
+        HStack(alignment: .top, spacing: DroppySpacing.sm) {
+            AppIcon(image: droplet.appIcons[past.appPackage], size: 22)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(past.headline)
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(AdaptiveColors.notchSurfaceSecondaryText)
+                Text(past.body)
+                    .font(.system(size: 11))
+                    .foregroundStyle(AdaptiveColors.notchSurfaceTertiaryText)
+            }
+            .lineLimit(1)
+            Spacer(minLength: 0)
+            if let code = OTPCode.find(in: "\(past.title) \(past.body)") {
+                Button { droplet.copyCode(code) } label: { Image(systemName: "doc.on.doc") }
+                    .buttonStyle(DroppyWashCircleButtonStyle(diameter: DroppyWashSize.row))
+                    .help("Copy \(code)")
+                    .accessibilityLabel("Copy \(code)")
+            }
+            Text(RelativeTime.short(Date(timeIntervalSince1970: past.date), now: now))
+                .font(.system(size: 10))
+                .monospacedDigit()
+                .foregroundStyle(AdaptiveColors.notchSurfaceTertiaryText)
+                .frame(minWidth: 24, alignment: .trailing)
+        }
+        .padding(.horizontal, DroppySpacing.xs)
+        .padding(.vertical, 3)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Hides a notification on the phone for a while, in Droppy's menu; it comes back on its own.
+struct SnoozeButton: View {
+    @ObservedObject var droplet: GossipDroplet
+    let notification: PhoneNotification
+
+    var body: some View {
+        DropletOptionsButton("Snooze", systemImage: "moon.zzz") {
+            [(15, "For 15 minutes"), (60, "For 1 hour"), (240, "For 4 hours")].map { minutes, title in
+                DropletLiquidMenuItem(title: title, systemImage: "clock") { droplet.snooze(notification, minutes: minutes) }
+            }
+        }
+        .droppyWashControlSize(DroppyWashSize.row)
     }
 }
 
@@ -427,6 +509,7 @@ private struct NotificationRow: View {
                             .help("Reply")
                             .accessibilityLabel("Reply to \(notification.headline)")
                     }
+                    SnoozeButton(droplet: droplet, notification: notification)
                     Button { droplet.dismiss(notification) } label: { Image(systemName: "xmark") }
                         .help("Dismiss on phone")
                         .accessibilityLabel("Dismiss \(notification.headline)")
@@ -455,6 +538,7 @@ private struct NotificationRow: View {
         .accessibilityElement(children: .contain)
         .accessibilityAction(named: "Open") { droplet.open(notification) }
         .accessibilityAction(named: "Dismiss on phone") { droplet.dismiss(notification) }
+        .accessibilityAction(named: "Snooze for 1 hour") { droplet.snooze(notification, minutes: 60) }
     }
 }
 
@@ -546,23 +630,7 @@ struct SeekBar: View {
             let fraction = dragFraction ?? Double(position) / Double(max(1, durationMs))
             HStack(spacing: DroppySpacing.sm) {
                 Text(Self.format(dragFraction.map { Int($0 * Double(durationMs)) } ?? position))
-                GeometryReader { proxy in
-                    ZStack(alignment: .leading) {
-                        Capsule().fill(AdaptiveColors.notchSurfaceCardFill)
-                        Capsule().fill(AdaptiveColors.notchSurfacePrimaryText.opacity(0.85))
-                            .frame(width: proxy.size.width * min(1, max(0, fraction)))
-                    }
-                    .frame(height: 4)
-                    .frame(maxHeight: .infinity)
-                    .contentShape(Rectangle())
-                    .gesture(interactive ? DragGesture(minimumDistance: 0)
-                        .onChanged { dragFraction = min(1, max(0, $0.location.x / proxy.size.width)) }
-                        .onEnded { value in
-                            droplet.seek(toFraction: value.location.x / proxy.size.width)
-                            dragFraction = nil
-                        } : nil)
-                }
-                .frame(height: 12)
+                DragTrack(fraction: fraction, interactive: interactive, dragFraction: $dragFraction) { droplet.seek(toFraction: $0) }
                 Text(Self.format(durationMs))
             }
             .font(.system(size: 10, weight: .medium))
@@ -576,6 +644,74 @@ struct SeekBar: View {
     static func format(_ ms: Int) -> String {
         let seconds = max(0, ms / 1000)
         return String(format: "%d:%02d", seconds / 60, seconds % 60)
+    }
+}
+
+/// A thin track that fills to `fraction`; a click or a drag sets it, committed when the pointer lets go.
+struct DragTrack: View {
+    let fraction: Double
+    let interactive: Bool
+    @Binding var dragFraction: Double?
+    let commit: (Double) -> Void
+
+    var body: some View {
+        GeometryReader { proxy in
+            ZStack(alignment: .leading) {
+                Capsule().fill(AdaptiveColors.notchSurfaceCardFill)
+                Capsule().fill(AdaptiveColors.notchSurfacePrimaryText.opacity(0.85))
+                    .frame(width: proxy.size.width * min(1, max(0, dragFraction ?? fraction)))
+            }
+            .frame(height: 4)
+            .frame(maxHeight: .infinity)
+            .contentShape(Rectangle())
+            .gesture(interactive ? DragGesture(minimumDistance: 0)
+                .onChanged { dragFraction = min(1, max(0, $0.location.x / proxy.size.width)) }
+                .onEnded { value in
+                    commit(min(1, max(0, value.location.x / proxy.size.width)))
+                    dragFraction = nil
+                } : nil)
+        }
+        .frame(height: 12)
+    }
+}
+
+/// The phone's music volume: a speaker that shows the level and a short track to set it. Holds the level it set until
+/// the phone reports its own (its steps round it).
+struct VolumeBar: View {
+    @ObservedObject var droplet: GossipDroplet
+    let level: Int
+    @State private var dragFraction: Double?
+    @State private var setLevel: Int?
+
+    var body: some View {
+        let shown = dragFraction.map { Int(($0 * 100).rounded()) } ?? setLevel ?? level
+        HStack(spacing: DroppySpacing.xs) {
+            Image(systemName: shown == 0 ? "speaker.slash.fill" : "speaker.wave.3.fill", variableValue: Double(shown) / 100)
+                .font(.system(size: 10, weight: .medium))
+                .foregroundStyle(AdaptiveColors.notchSurfaceTertiaryText)
+                .frame(width: 16)
+            DragTrack(fraction: Double(setLevel ?? level) / 100, interactive: true, dragFraction: $dragFraction) { fraction in
+                set(Int((fraction * 100).rounded()))
+            }
+            .frame(width: 48)
+        }
+        .onChange(of: level) { setLevel = nil }
+        .accessibilityElement()
+        .accessibilityLabel("Phone volume")
+        .accessibilityValue("\(shown) percent")
+        .accessibilityAdjustableAction { direction in
+            switch direction {
+            case .increment: set(shown + 10)
+            case .decrement: set(shown - 10)
+            @unknown default: break
+            }
+        }
+    }
+
+    private func set(_ value: Int) {
+        let clamped = min(100, max(0, value))
+        setLevel = clamped
+        droplet.setVolume(clamped)
     }
 }
 
@@ -645,6 +781,11 @@ private struct PhoneOptions: View {
         if let dnd = droplet.phone?.dnd {
             items.append(DropletLiquidMenuItem(title: "Do Not Disturb", systemImage: "moon.fill", isSelected: dnd) {
                 droplet.setPhoneDND(!dnd)
+            })
+        }
+        if let lock = droplet.phone?.lockOnLeave {
+            items.append(DropletLiquidMenuItem(title: "Lock this Mac when it leaves", systemImage: "lock.fill", isSelected: lock) {
+                droplet.setLockOnLeave(!lock)
             })
         }
         items.append(DropletLiquidMenuItem(title: "Mirror the screen…", systemImage: "rectangle.on.rectangle",
@@ -721,6 +862,11 @@ struct GossipSettings: View {
                     subtitle: "Shows a notch alert when the phone drops to \(LowBatteryLatch.threshold)% while not charging.",
                     isOn: Binding(get: { droplet.alertsLowBattery },
                                   set: { droplet.setPreference($0, forKey: "lowBattery") })
+                )
+                DropletToggleRow(
+                    title: "Offer the phone to AI apps",
+                    subtitle: "Lets AI apps connected to Droppy read notifications and codes, and reply or text when you allow it.",
+                    isOn: Binding(get: { droplet.offersAITools }, set: { droplet.setPreference($0, forKey: "aiTools") })
                 )
             }
 

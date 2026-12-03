@@ -77,7 +77,8 @@ struct HomePage: View {
             }
             if let playing = droplet.currentMedia {
                 HStack(spacing: DroppySpacing.sm) {
-                    MediaArtwork(image: droplet.artwork(for: playing.deviceID), size: 28)
+                    MediaArtwork(image: droplet.artwork(for: playing.deviceID), size: 28,
+                                 app: droplet.appIcons[playing.playing.packageName])
                     VStack(alignment: .leading, spacing: 0) {
                         Text(playing.playing.title).font(.system(size: 12, weight: .semibold))
                             .foregroundStyle(AdaptiveColors.notchSurfacePrimaryText)
@@ -176,6 +177,9 @@ private struct StatusTile: View {
                     Text("No battery reading").font(.system(size: 11))
                         .foregroundStyle(AdaptiveColors.notchSurfaceTertiaryText)
                 }
+                if let phone = droplet.phone, phone.network != nil || phone.near == true {
+                    ReachLine(phone: phone).padding(.top, DroppySpacing.xs)
+                }
                 Spacer(minLength: 0)
                 CountButton(value: notifications, label: "notifications") { droplet.select(.notifications) }
                 CountButton(value: droplet.unreadCount, label: "unread SMS", accent: droplet.unreadCount > 0) {
@@ -183,6 +187,29 @@ private struct StatusTile: View {
                 }
             }
         }
+    }
+}
+
+/// How the phone is online (Wi-Fi or cellular, with its bars) and whether it is near this Mac over Bluetooth.
+private struct ReachLine: View {
+    let phone: GossipDevice
+
+    var body: some View {
+        HStack(spacing: DroppySpacing.xs) {
+            if let network = phone.network {
+                Image(systemName: network.symbol, variableValue: network.fraction)
+                    .font(.system(size: 10, weight: .medium))
+                Text(network.label)
+            }
+            if phone.near == true {
+                if phone.network != nil { Text("·") }
+                Text("Near")
+            }
+        }
+        .font(.system(size: 11))
+        .foregroundStyle(AdaptiveColors.notchSurfaceTertiaryText)
+        .lineLimit(1)
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -275,7 +302,8 @@ private struct MediaTile: View {
             Tile(verticalPadding: DroppySpacing.xsm) {
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: DroppySpacing.sm) {
-                        MediaArtwork(image: droplet.artwork(for: media.deviceID), size: 28)
+                        MediaArtwork(image: droplet.artwork(for: media.deviceID), size: 28,
+                                     app: droplet.appIcons[media.playing.packageName])
                         VStack(alignment: .leading, spacing: 0) {
                             Text(media.playing.title).font(.system(size: 12, weight: .semibold))
                                 .foregroundStyle(AdaptiveColors.notchSurfacePrimaryText)
@@ -297,16 +325,28 @@ private struct MediaTile: View {
                         .buttonStyle(DroppyWashCircleButtonStyle(diameter: DroppyWashSize.row))
                     }
                     HStack(spacing: DroppySpacing.xs) {
-                        Button { droplet.volume(up: false) } label: { Image(systemName: "speaker.fill") }
-                            .accessibilityLabel("Volume down")
-                        if media.playing.durationMs > 0 {
-                            SeekBar(droplet: droplet, durationMs: media.playing.durationMs, interactive: true)
+                        if let volume = media.playing.volume {
+                            // The phone reports its level: the position, then a volume track to set it.
+                            if media.playing.durationMs > 0 {
+                                SeekBar(droplet: droplet, durationMs: media.playing.durationMs, interactive: true)
+                            } else {
+                                Spacer(minLength: 0)
+                            }
+                            VolumeBar(droplet: droplet, level: volume)
+                                .padding(.leading, DroppySpacing.xs)
                         } else {
-                            Spacer(minLength: 0)
+                            Button { droplet.volume(up: false) } label: { Image(systemName: "speaker.fill") }
+                                .accessibilityLabel("Volume down")
+                            if media.playing.durationMs > 0 {
+                                SeekBar(droplet: droplet, durationMs: media.playing.durationMs, interactive: true)
+                            } else {
+                                Spacer(minLength: 0)
+                            }
+                            Button { droplet.volume(up: true) } label: { Image(systemName: "speaker.wave.2.fill") }
+                                .accessibilityLabel("Volume up")
                         }
-                        Button { droplet.volume(up: true) } label: { Image(systemName: "speaker.wave.2.fill") }
-                            .accessibilityLabel("Volume up")
                     }
+                    .frame(height: DroppyWashSize.row)
                     .buttonStyle(DroppyWashCircleButtonStyle(diameter: DroppyWashSize.row))
                 }
             }

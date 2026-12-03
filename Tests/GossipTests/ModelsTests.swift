@@ -77,3 +77,40 @@ struct ListRowsTests {
         #expect(GossipDroplet.listRows(10, fitting: 40) == (1, true))
     }
 }
+
+struct PastNotificationTests {
+    private func past(_ key: String, _ date: Double) -> PastNotification {
+        PastNotification(key: key, appPackage: "app", appName: "App", title: key, body: "", date: date)
+    }
+
+    @Test func keepsOneCopyPerKeyNewestFirstWithinADayAndTheLimit() {
+        let now = Date(timeIntervalSince1970: 1_000_000)
+        let t = now.timeIntervalSince1970
+        var list = [past("a", t - 10), past("old", t - PastNotification.maxAge - 1)]
+        list = PastNotification.adding(past("a", t - 5), to: list, now: now)
+        list = PastNotification.adding(past("b", t - 20), to: list, now: now)
+        #expect(list.map(\.key) == ["a", "b"])
+        #expect(list.first?.date == t - 5)
+        for i in 0..<(PastNotification.limit + 10) { list = PastNotification.adding(past("k\(i)", t), to: list, now: now) }
+        #expect(list.count == PastNotification.limit)
+    }
+}
+
+struct MediaExtrasTests {
+    @Test func decodesTheForksExtrasAndToleratesTheirAbsence() throws {
+        let full = #"{"title":"T","artist":"A","isPlaying":true,"positionMs":0,"durationMs":1,"packageName":"p","volume":40,"shuffle":true,"repeat":"one","queue":[{"id":"1","title":"S","artist":"","current":true}]}"#
+        let playing = try JSONDecoder().decode(NowPlaying.self, from: Data(full.utf8))
+        #expect(playing.volume == 40 && playing.shuffle == true && playing.repeatMode == "one")
+        #expect(playing.queue?.first?.current == true)
+        let bare = #"{"title":"T","artist":"A","isPlaying":false,"positionMs":0,"durationMs":0,"packageName":"p"}"#
+        let old = try JSONDecoder().decode(NowPlaying.self, from: Data(bare.utf8))
+        #expect(old.volume == nil && old.queue == nil)
+    }
+
+    @Test func aNumberIsAPhoneNumberAndANameIsNot() {
+        #expect(GossipDroplet.isPhoneNumber("+503 7000-0001"))
+        #expect(GossipDroplet.isPhoneNumber("2222"))
+        #expect(!GossipDroplet.isPhoneNumber("Ana"))
+        #expect(!GossipDroplet.isPhoneNumber("---"))
+    }
+}

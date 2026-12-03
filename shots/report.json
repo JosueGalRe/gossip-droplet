@@ -5,37 +5,43 @@
   },
   "activity" : [
     {
-      "at" : "2026-12-03T01:57:54Z",
+      "at" : "2026-12-03T02:38:15Z",
       "detail" : "register \"ring\"",
       "refused" : false,
       "service" : "shortcuts"
     },
     {
-      "at" : "2026-12-03T01:57:54Z",
+      "at" : "2026-12-03T02:38:15Z",
       "detail" : "register \"messages\"",
       "refused" : false,
       "service" : "shortcuts"
     },
     {
-      "at" : "2026-12-03T01:57:54Z",
+      "at" : "2026-12-03T02:38:15Z",
+      "detail" : "register \"code\"",
+      "refused" : false,
+      "service" : "shortcuts"
+    },
+    {
+      "at" : "2026-12-03T02:38:15Z",
       "detail" : "set droplet.gossip.mutedApps",
       "refused" : false,
       "service" : "preferences"
     },
     {
-      "at" : "2026-12-03T01:57:54Z",
+      "at" : "2026-12-03T02:38:15Z",
       "detail" : "set droplet.gossip.mutedApps",
       "refused" : false,
       "service" : "preferences"
     },
     {
-      "at" : "2026-12-03T01:57:54Z",
+      "at" : "2026-12-03T02:38:15Z",
       "detail" : "set droplet.gossip.hiddenApps",
       "refused" : false,
       "service" : "preferences"
     },
     {
-      "at" : "2026-12-03T01:57:54Z",
+      "at" : "2026-12-03T02:38:15Z",
       "detail" : "present \"gossip.notification\" (card)",
       "refused" : false,
       "service" : "hud"
@@ -49,6 +55,7 @@
     "declared" : [
       "network-client",
       "hud",
+      "notch-banner",
       "shelf-write",
       "global-shortcuts",
       "lock-screen",
@@ -64,6 +71,7 @@
       "media-transport",
       "menu-bar",
       "network-client",
+      "notch-banner",
       "shelf-write"
     ]
   },
@@ -71,6 +79,7 @@
     "capabilities" : [
       "network-client",
       "hud",
+      "notch-banner",
       "shelf-write",
       "global-shortcuts",
       "lock-screen",
@@ -98,7 +107,7 @@
       "settings-pane"
     ],
     "typeID" : "gossip",
-    "version" : "1.2.0"
+    "version" : "1.3.0"
   },
   "expandedSurfaces" : [
 

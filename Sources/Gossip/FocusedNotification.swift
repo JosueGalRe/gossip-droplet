@@ -60,6 +60,7 @@ struct FocusedNotification: View {
                         .help("Open \(notification.appName) on the Mac")
                         .accessibilityLabel("Open \(notification.appName) on the Mac")
                 }
+                SnoozeButton(droplet: droplet, notification: notification)
                 Button { droplet.dismiss(notification) } label: { Image(systemName: "xmark") }
                     .help("Dismiss on phone")
                     .accessibilityLabel("Dismiss on phone")

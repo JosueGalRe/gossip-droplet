@@ -12,6 +12,8 @@ struct MessagesPage: View {
         Group {
             if context.isCompact {
                 compactBody
+            } else if droplet.composingNew {
+                NewMessage(droplet: droplet)
             } else if let thread = droplet.openThread {
                 VStack(alignment: .leading, spacing: DroppySpacing.sm) {
                     HStack(spacing: DroppySpacing.xsm) {
@@ -26,10 +28,16 @@ struct MessagesPage: View {
                     }
                     Conversation(droplet: droplet, thread: thread)
                 }
-            } else if droplet.threads.isEmpty {
-                Message(text: droplet.messagesError ?? (droplet.messagesLoading ? "Loading conversations…" : "No conversations"))
             } else {
-                ThreadList(droplet: droplet)
+                VStack(alignment: .leading, spacing: DroppySpacing.xs) {
+                    NewMessageRow(droplet: droplet)
+                    if droplet.threads.isEmpty {
+                        Message(text: droplet.messagesError ?? (droplet.messagesLoading ? "Loading conversations…" : "No conversations"))
+                            .padding(.horizontal, DroppySpacing.xs)
+                    } else {
+                        ThreadList(droplet: droplet)
+                    }
+                }
             }
         }
         .onAppear { droplet.messagesVisible(true) }
@@ -72,6 +80,153 @@ struct MessagesPage: View {
                 }
             }
         }
+    }
+}
+
+/// The first row of the list: a text to someone new, or to anyone not in the list.
+private struct NewMessageRow: View {
+    @ObservedObject var droplet: GossipDroplet
+
+    var body: some View {
+        Button { droplet.composeNew(true) } label: {
+            HStack(spacing: DroppySpacing.sm) {
+                Image(systemName: "square.and.pencil")
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(AdaptiveColors.selectionBlueAuto)
+                Text("New message")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(AdaptiveColors.notchSurfacePrimaryText)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, DroppySpacing.xs)
+            .padding(.vertical, 3)
+            .contentShape(Rectangle())
+            .hoverHighlight()
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+/// A text to a contact or a number: who it goes to, found as it is typed among the phone's contacts, then the message.
+private struct NewMessage: View {
+    @ObservedObject var droplet: GossipDroplet
+    @State private var matches: [PhoneContact] = []
+    @FocusState private var focus: Field?
+
+    private enum Field { case recipient, message }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: DroppySpacing.sm) {
+            HStack(spacing: DroppySpacing.xsm) {
+                Button { droplet.composeNew(false) } label: { Image(systemName: "chevron.left") }
+                    .buttonStyle(DroppyWashCircleButtonStyle(diameter: DroppyWashSize.row))
+                    .help("All conversations")
+                    .accessibilityLabel("All conversations")
+                Text("New message")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(AdaptiveColors.notchSurfacePrimaryText)
+                Spacer(minLength: 0)
+            }
+            if let recipient = droplet.recipient {
+                HStack(spacing: DroppySpacing.sm) {
+                    Text("To").foregroundStyle(AdaptiveColors.notchSurfaceTertiaryText)
+                    Text(recipient.name).fontWeight(.semibold).foregroundStyle(AdaptiveColors.notchSurfacePrimaryText)
+                    if recipient.name != recipient.number {
+                        Text(recipient.number).monospacedDigit().foregroundStyle(AdaptiveColors.notchSurfaceSecondaryText)
+                    }
+                    Spacer(minLength: 0)
+                    Button { choose(nil) } label: { Image(systemName: "xmark") }
+                        .buttonStyle(DroppyWashCircleButtonStyle(diameter: DroppyWashSize.row))
+                        .help("Someone else")
+                        .accessibilityLabel("Change the recipient")
+                }
+                .font(.system(size: 12))
+                .lineLimit(1)
+                .padding(.horizontal, DroppySpacing.xs)
+                Spacer(minLength: 0)
+                HStack(spacing: DroppySpacing.sm) {
+                    TextField("Text message", text: $droplet.composeText)
+                        .textFieldStyle(.plain)
+                        .font(.system(size: 13))
+                        .foregroundStyle(AdaptiveColors.notchSurfacePrimaryText)
+                        .focused($focus, equals: .message)
+                        .onSubmit { droplet.sendNewMessage() }
+                        .onExitCommand { droplet.composeNew(false) }
+                    Button("Send") { droplet.sendNewMessage() }
+                        .buttonStyle(DroppyWashPillButtonStyle(height: DroppyWashSize.row, tone: .accent(AdaptiveColors.selectionBlueAuto)))
+                        .disabled(droplet.composeText.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+            } else {
+                TextField("Name or number", text: $droplet.recipientQuery)
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 13))
+                    .foregroundStyle(AdaptiveColors.notchSurfacePrimaryText)
+                    .focused($focus, equals: .recipient)
+                    .onSubmit { if let first = candidates.first { choose(first) } }
+                    .onExitCommand { droplet.composeNew(false) }
+                    .padding(.horizontal, DroppySpacing.smd)
+                    .frame(height: 28)
+                    .background(AdaptiveColors.notchSurfaceCardFill, in: Capsule())
+                ScrollView(.vertical, showsIndicators: false) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        ForEach(candidates) { contact in
+                            Button { choose(contact) } label: { ContactRow(contact: contact) }
+                                .buttonStyle(.plain)
+                        }
+                    }
+                }
+            }
+        }
+        .onAppear { focus = droplet.recipient == nil ? .recipient : .message }
+        .task(id: droplet.recipientQuery) {
+            // A short pause so a fast typist asks once.
+            try? await Task.sleep(for: .milliseconds(150))
+            guard !Task.isCancelled else { return }
+            let found = await droplet.searchContacts(droplet.recipientQuery)
+            if !Task.isCancelled { matches = found }
+        }
+    }
+
+    /// The contacts found, and the number as typed when it is one and no contact has it.
+    private var candidates: [PhoneContact] {
+        guard let number = droplet.typedNumber, let phone = droplet.phone,
+              !matches.contains(where: { $0.number.filter(\.isNumber) == number.filter(\.isNumber) }) else { return matches }
+        return matches + [PhoneContact(name: number, number: number, phoneId: phone.id)]
+    }
+
+    private func choose(_ contact: PhoneContact?) {
+        droplet.recipient = contact
+        focus = contact == nil ? .recipient : .message
+    }
+}
+
+private struct ContactRow: View {
+    let contact: PhoneContact
+
+    var body: some View {
+        HStack(spacing: DroppySpacing.sm) {
+            Image(systemName: contact.name == contact.number ? "number" : "person.crop.circle.fill")
+                .font(.system(size: 16))
+                .foregroundStyle(AdaptiveColors.notchSurfaceSecondaryText)
+                .frame(width: 22)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(contact.name == contact.number ? "Send to \(contact.number)" : contact.name)
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(AdaptiveColors.notchSurfacePrimaryText)
+                if contact.name != contact.number {
+                    Text(contact.number)
+                        .font(.system(size: 11))
+                        .monospacedDigit()
+                        .foregroundStyle(AdaptiveColors.notchSurfaceSecondaryText)
+                }
+            }
+            .lineLimit(1)
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, DroppySpacing.xs)
+        .padding(.vertical, 2)
+        .contentShape(Rectangle())
+        .hoverHighlight()
     }
 }
 
