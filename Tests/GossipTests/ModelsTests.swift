@@ -129,3 +129,27 @@ struct NotificationLinkTests {
         #expect(try JSONDecoder().decode(PhoneNotification.self, from: Data(json.utf8)).link == nil)
     }
 }
+
+struct FileTransferTests {
+    @Test func decodesAReceivedFileAndItsPath() throws {
+        let json = #"{"type":"file.transfer","transferId":"t1","deviceId":"p","name":"IMG_1.jpg","size":2000,"outgoing":false,"state":"done","bytes":2000,"path":"/Users/x/Downloads/IMG_1.jpg"}"#
+        let transfer = try JSONDecoder().decode(FileTransfer.self, from: Data(json.utf8))
+        #expect(transfer.path == "/Users/x/Downloads/IMG_1.jpg")
+        #expect(transfer.isFinished)
+        #expect(transfer.status == "Received")
+    }
+
+    @Test func progressAndHowLongARowStays() throws {
+        let json = #"{"transferId":"t2","deviceId":"p","name":"a.zip","size":400,"outgoing":true,"state":"sending","bytes":100}"#
+        var transfer = try JSONDecoder().decode(FileTransfer.self, from: Data(json.utf8))
+        #expect(transfer.status == "25%")
+        let now = Date()
+        transfer.updated = now.addingTimeInterval(-3600)
+        #expect(GossipDroplet.keepTransfer(transfer, now: now))
+        let sent = try JSONDecoder().decode(FileTransfer.self, from: Data(json.replacingOccurrences(of: "sending", with: "done").utf8))
+        var old = sent
+        old.updated = now.addingTimeInterval(-31)
+        #expect(GossipDroplet.keepTransfer(sent, now: now))
+        #expect(!GossipDroplet.keepTransfer(old, now: now))
+    }
+}

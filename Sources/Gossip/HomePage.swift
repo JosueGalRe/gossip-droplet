@@ -24,7 +24,9 @@ struct HomePage: View {
         let live = droplet.homeShowsLive, media = droplet.homeShowsMedia
         // The page's body less the live (40) and media tiles with their gaps; a row is 33 and a 2 gap. Neither
         // tile: three rows; one: two rows or one; both: none.
+        let files = FileRows.rows(droplet)
         let room = pageBodyHeight - (live ? 48 : 0) - (media ? MediaTile.height + DroppySpacing.sm : 0)
+            - (files > 0 ? FileRows.height(rows: files) + DroppySpacing.sm : 0)
         let rows = GossipDroplet.rows(fitting: room)
         return HStack(alignment: .top, spacing: DroppySpacing.sm) {
             StatusTile(droplet: droplet, notifications: latest.count)
@@ -32,6 +34,9 @@ struct HomePage: View {
             VStack(alignment: .leading, spacing: DroppySpacing.sm) {
                 if let first = droplet.liveNotifications.first {
                     LiveTile(droplet: droplet, notification: first)
+                }
+                if files > 0 {
+                    FileRows(droplet: droplet)
                 }
                 if media {
                     MediaTile(droplet: droplet)
@@ -286,6 +291,13 @@ struct LiveLine: View {
                 .lineLimit(1)
             Spacer(minLength: 0)
             LiveTime(live: notification.live)
+            // A call ends from here too, once its ringing card is gone.
+            if notification.live?.isCall == true, let end = notification.actions?.first(where: \.endsCall) {
+                Button { droplet.perform(end, on: notification) } label: { Image(systemName: "phone.down.fill") }
+                    .buttonStyle(DroppyWashCircleButtonStyle(diameter: DroppyWashSize.row, tone: .accent(.red)))
+                    .help(end.title)
+                    .accessibilityLabel(end.title)
+            }
         }
     }
 }

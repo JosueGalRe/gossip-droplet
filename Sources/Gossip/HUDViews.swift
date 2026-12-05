@@ -186,15 +186,18 @@ struct CallCard: View {
                 ForEach(notification.actions ?? [], id: \.self) { action in
                     Button(action.title) { droplet.perform(action, on: notification) }
                         .buttonStyle(DroppyWashPillButtonStyle(height: DroppyWashSize.row,
-                                                               tone: isDecline(action) ? .neutral : .accent(.green)))
+                                                               tone: action.endsCall ? .neutral : .accent(.green)))
                 }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
+}
 
-    private func isDecline(_ action: NotificationAction) -> Bool {
-        let title = action.title.lowercased()
+extension NotificationAction {
+    /// A call's Decline or Hang up, by the dialer's own title.
+    var endsCall: Bool {
+        let title = title.lowercased()
         return ["decline", "rechazar", "hang up", "colgar", "end", "finalizar"].contains { title.contains($0) }
     }
 }

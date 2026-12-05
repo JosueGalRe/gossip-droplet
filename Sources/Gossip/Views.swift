@@ -90,6 +90,15 @@ struct QuickActions: View {
                 Button { droplet.openLink(link) } label: { Label(link.siteName, systemImage: "link") }
                     .help(link.absoluteString)
             }
+            if let app = MacCounterpart.app(package: notification.appPackage, name: notification.appName) {
+                // The app's own icon, so it reads at a glance and keeps the row narrow.
+                Button { droplet.openMacApp(app) } label: {
+                    Image(nsImage: NSWorkspace.shared.icon(forFile: app.path)).resizable().frame(width: 16, height: 16)
+                }
+                .buttonStyle(DroppyWashCircleButtonStyle(diameter: DroppyWashSize.row))
+                .help("Open \(app.deletingPathExtension().lastPathComponent) on this Mac")
+                .accessibilityLabel("Open \(app.deletingPathExtension().lastPathComponent) on this Mac")
+            }
             ForEach((notification.smartReplies ?? []).prefix(limit), id: \.self) { reply in
                 Button(reply) { droplet.quickReply(reply, to: notification) }
                     .help("Send “\(reply)”")
@@ -106,6 +115,7 @@ struct QuickActions: View {
     static func hasAny(_ notification: PhoneNotification) -> Bool {
         notification.otpCode != nil || notification.link != nil || !(notification.smartReplies ?? []).isEmpty
             || !(notification.actions ?? []).isEmpty
+            || MacCounterpart.app(package: notification.appPackage, name: notification.appName) != nil
     }
 }
 
@@ -177,6 +187,7 @@ struct ConnectionGate<Content: View>: View {
 struct PhoneWidget: View {
     @ObservedObject var droplet: GossipDroplet
     let context: ShelfWidgetContext
+    @State private var dropTargeted = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: DroppySpacing.sm) {
@@ -200,6 +211,11 @@ struct PhoneWidget: View {
         }
         .padding(context.contentInsets)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        // Files go to the phone and a web link opens there.
+        .dropDestination(for: URL.self) { urls, _ in droplet.receiveDrop(urls) } isTargeted: { targeted in
+            dropTargeted = targeted && droplet.isConnected && droplet.phone != nil
+        }
+        .overlay { if dropTargeted, let phone = droplet.phone { DropHint(phoneName: phone.name) } }
         .allowsHitTesting(!context.isShelfTransitioning)
         // The options disc is the shelf's wash only inside a widget's layout, which not every host hands this mount.
         .environment(\.dropletWidgetLayout, context.layout)
@@ -786,6 +802,11 @@ private struct PhoneOptions: View {
         if let dnd = droplet.phone?.dnd {
             items.append(DropletLiquidMenuItem(title: "Do Not Disturb", systemImage: "moon.fill", isSelected: dnd) {
                 droplet.setPhoneDND(!dnd)
+            })
+        }
+        if let link = droplet.copiedLink {
+            items.append(DropletLiquidMenuItem(title: "Open copied link on the phone", systemImage: "safari") {
+                droplet.openOnPhone(link)
             })
         }
         if let lock = droplet.phone?.lockOnLeave {

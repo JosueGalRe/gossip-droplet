@@ -25,6 +25,7 @@ struct MessagesPage: View {
                             .foregroundStyle(AdaptiveColors.notchSurfacePrimaryText)
                             .lineLimit(1)
                         Spacer(minLength: 0)
+                        CallButton(droplet: droplet, name: thread.title, number: thread.address)
                     }
                     Conversation(droplet: droplet, thread: thread)
                 }
@@ -135,6 +136,7 @@ private struct NewMessage: View {
                         Text(recipient.number).monospacedDigit().foregroundStyle(AdaptiveColors.notchSurfaceSecondaryText)
                     }
                     Spacer(minLength: 0)
+                    CallButton(droplet: droplet, name: recipient.name, number: recipient.number)
                     Button { choose(nil) } label: { Image(systemName: "xmark") }
                         .buttonStyle(DroppyWashCircleButtonStyle(diameter: DroppyWashSize.row))
                         .help("Someone else")
@@ -197,6 +199,22 @@ private struct NewMessage: View {
     private func choose(_ contact: PhoneContact?) {
         droplet.recipient = contact
         focus = contact == nil ? .recipient : .message
+    }
+}
+
+/// Calls the number from the phone; hidden for an address that is not a number (a sender name, an email).
+private struct CallButton: View {
+    @ObservedObject var droplet: GossipDroplet
+    let name: String
+    let number: String
+
+    var body: some View {
+        if GossipDroplet.isPhoneNumber(number) {
+            Button { droplet.call(number) } label: { Image(systemName: "phone.fill") }
+                .buttonStyle(DroppyWashCircleButtonStyle(diameter: DroppyWashSize.row))
+                .help("Call \(name) from the phone")
+                .accessibilityLabel("Call \(name) from the phone")
+        }
     }
 }
 

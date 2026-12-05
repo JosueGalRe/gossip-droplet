@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 
 /// A paired device as the Gossip Mac app reports it.
@@ -292,4 +293,93 @@ struct PhoneApp: Decodable, Equatable, Identifiable {
     let icon: String?
 
     var id: String { package }
+}
+
+/// A file going to or coming from the phone, as Gossip reports it (`file.transfer`).
+struct FileTransfer: Decodable, Equatable, Identifiable {
+    let transferId: String
+    let deviceId: String
+    let name: String
+    let size: Int64
+    let outgoing: Bool
+    /// `offered`, `receiving`, `sending`, `waiting`, `done`, `failed`, `rejected` or `cancelled`.
+    let state: String
+    let bytes: Int64
+    /// Where a received file landed in Downloads, once it is done.
+    var path: String? = nil
+    /// When this droplet last heard about it, to let finished ones go.
+    var updated = Date()
+
+    var id: String { transferId }
+    var isFinished: Bool { ["done", "failed", "rejected", "cancelled"].contains(state) }
+    var fraction: Double { size > 0 ? min(1, max(0, Double(bytes) / Double(size))) : 1 }
+
+    private enum CodingKeys: String, CodingKey { case transferId, deviceId, name, size, outgoing, state, bytes, path }
+
+    /// What the row says on its right: how far along it is, or how it ended.
+    var status: String {
+        switch state {
+        case "done": return outgoing ? "Sent" : "Received"
+        case "rejected": return "Declined"
+        case "cancelled": return "Cancelled"
+        case "failed": return "Failed"
+        case "waiting", "offered": return outgoing ? "Waiting" : "Asking"
+        default: return "\(Int(fraction * 100))%"
+        }
+    }
+}
+
+/// The phone wants to send a file to this Mac (`file.offer`); nothing is saved until the user accepts.
+struct FileOffer: Decodable, Equatable, Identifiable {
+    let transferId: String
+    let deviceId: String
+    let name: String
+    let size: Int64
+
+    var id: String { transferId }
+}
+
+extension GossipDroplet {
+    /// The transfers worth a row: finished outgoing ones for half a minute, received files for ten, the rest while they run.
+    nonisolated static func keepTransfer(_ transfer: FileTransfer, now: Date) -> Bool {
+        guard transfer.isFinished else { return true }
+        let age = now.timeIntervalSince(transfer.updated)
+        return transfer.outgoing || transfer.state != "done" ? age < 30 : age < 600
+    }
+}
+
+/// The Mac app for the same service as a phone app, when it is installed: a Slack notification opens Slack here.
+@MainActor
+enum MacCounterpart {
+    /// Pairs whose names differ or are ambiguous, checked against both stores' bundle identifiers. Any other phone app
+    /// matches an app of the same name in /Applications or ~/Applications (never /System/Applications, so Google's "Maps"
+    /// or "Messages" does not open Apple's).
+    private static let bundleIDs: [String: String] = [
+        "com.Slack": "com.tinyspeck.slackmacgap",
+        "com.discord": "com.hnc.Discord",
+        "org.telegram.messenger": "ru.keepcoder.Telegram",
+        "com.microsoft.teams": "com.microsoft.teams2",
+        "us.zoom.videomeetings": "us.zoom.xos",
+        "com.x8bit.bitwarden": "com.bitwarden.desktop",
+        "com.x8bit.bitwarden.beta": "com.bitwarden.desktop",
+    ]
+    /// Lookups by phone package; a miss is looked up again after a minute, in case the app was just installed.
+    private static var cache: [String: (url: URL?, at: Date)] = [:]
+
+    static func app(package: String, name: String) -> URL? {
+        if let hit = cache[package], hit.url != nil || Date().timeIntervalSince(hit.at) < 60 { return hit.url }
+        let url = bundleIDs[package].flatMap { NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0) }
+            ?? sameName(name)
+        cache[package] = (url, Date())
+        return url
+    }
+
+    private static func sameName(_ name: String) -> URL? {
+        let clean = name.trimmingCharacters(in: .whitespaces)
+        guard !clean.isEmpty, !clean.contains("/") else { return nil }
+        let homeApps = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Applications")
+        return [URL(fileURLWithPath: "/Applications"), homeApps]
+            .map { $0.appendingPathComponent(clean + ".app") }
+            .first { FileManager.default.fileExists(atPath: $0.path) }
+    }
 }

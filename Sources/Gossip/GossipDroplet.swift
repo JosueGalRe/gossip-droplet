@@ -92,6 +92,11 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
 
     /// Pinned first, then newest.
     @Published private(set) var clipboardHistory: [ClipboardEntry] = []
+    /// Files on their way to or from the phone, newest first.
+    @Published private(set) var transfers: [FileTransfer] = []
+    private var bannerEvents: AnyCancellable?
+    /// Files the phone offers that are not answered yet, oldest first.
+    @Published private(set) var fileOffers: [FileOffer] = []
     @Published private(set) var clipboardHistoryEnabled = true
 
     private var host: DropletHost?
@@ -139,6 +144,9 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
             }
             return
         }
+        bannerEvents = host.notifications.events.sink { [weak self] event in
+            Task { @MainActor [weak self] in self?.notificationEvent(event) }
+        }
         let client = BridgeClient()
         client.onLine = { [weak self] line in self?.handle(line) }
         client.onConnectionChange = { [weak self] connected in self?.connectionChanged(connected) }
@@ -147,6 +155,7 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
     }
 
     public func deactivate() {
+        bannerEvents = nil
         client?.stop()
         client = nil
         answerContactSearches()
@@ -168,6 +177,10 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
         }
         appsRequested = false
         hotspotRequested = nil
+        // An unanswered offer is declined on its own; the rows go with the connection.
+        for offer in fileOffers { host?.notifications.withdraw(id: Self.offerBannerPrefix + offer.transferId) }
+        fileOffers = []
+        transfers = transfers.filter { $0.isFinished }
         // Gossip resends everything on the next connect.
         devices = []
         ringing = []
@@ -327,6 +340,26 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
             guard let result = try? decoder.decode(HotspotResult.self, from: line) else { return }
             hotspotRequested = nil
             host?.feedback.play(result.ok ? .success : .failure)
+        case "file.offer":
+            guard let offer = try? decoder.decode(FileOffer.self, from: line),
+                  !fileOffers.contains(where: { $0.id == offer.id }) else { return }
+            fileOffers.append(offer)
+            let size = ByteCountFormatter.string(fromByteCount: offer.size, countStyle: .file)
+            host?.notifications.post(DropletNotification(
+                id: Self.offerBannerPrefix + offer.transferId, title: "\(phoneName(offer.deviceId)) wants to send a file",
+                body: "\(offer.name), \(size)", systemImage: "arrow.down.doc",
+                actions: [DropletNotificationAction(id: "accept", title: "Accept"),
+                          DropletNotificationAction(id: "decline", title: "Decline")]))
+        case "file.transfer":
+            guard var transfer = try? decoder.decode(FileTransfer.self, from: line) else { return }
+            transfer.updated = Date()
+            if transfer.state != "offered" { fileOffers.removeAll { $0.id == transfer.id } }
+            let now = Date()
+            transfers = ([transfer] + transfers.filter { $0.id != transfer.id }).filter { Self.keepTransfer($0, now: now) }
+            if transfer.isFinished, transfer.state != "done" || !transfer.outgoing {
+                host?.notifications.withdraw(id: Self.offerBannerPrefix + transfer.transferId)
+            }
+            if transfer.state == "done" { host?.feedback.play(.success) }
         case "messages.status":
             guard let status = try? decoder.decode(MessagesStatus.self, from: line) else { return }
             messagesLoading = status.loading
@@ -508,6 +541,11 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
 
     @discardableResult
     /// A notification's link, in the Mac's browser; only ever on a click.
+    /// The Mac app for the notification's phone app, opened (or brought forward) through Droppy.
+    func openMacApp(_ app: URL) {
+        if host?.workspace.open(app) == true { host?.feedback.play(.success) }
+    }
+
     func openLink(_ url: URL) {
         host?.workspace.open(url)
     }
@@ -759,6 +797,32 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
         client?.send(["type": "lockOnLeave", "deviceId": phone.id, "enabled": enabled])
     }
 
+    /// Opens an http(s) link on the phone: at once with Shizuku there, else from a notification on the phone.
+    @discardableResult
+    func openOnPhone(_ url: URL) -> Bool {
+        guard let phone, let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https", url.host != nil else {
+            return false
+        }
+        client?.send(["type": "url.open", "deviceId": phone.id, "url": url.absoluteString])
+        host?.feedback.play(.success)
+        return true
+    }
+
+    /// An http(s) link copied on this Mac, for "Open copied link on the phone".
+    var copiedLink: URL? {
+        guard let text = NSPasteboard.general.string(forType: .string)?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !text.contains(where: \.isWhitespace), let url = URL(string: text),
+              let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https", url.host != nil else { return nil }
+        return url
+    }
+
+    /// The phone calls the number; the call itself, its audio included, stays on the phone.
+    func call(_ number: String) {
+        guard let phone, Self.isPhoneNumber(number) else { return }
+        client?.send(["type": "phone.dial", "deviceId": phone.id, "number": number])
+        host?.feedback.play(.success)
+    }
+
     /// The hotspot state asked for and not yet confirmed; the button waits on it.
     @Published private(set) var hotspotRequested: Bool?
 
@@ -775,6 +839,56 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
     }
 
     /// Something to read, not act on, in Droppy's banner stack; a newer one with the same id replaces it.
+    // MARK: Files
+
+    static let offerBannerPrefix = "gossip.file."
+
+    /// Files go to the phone, which asks there before saving them; a web link opens on the phone.
+    func receiveDrop(_ urls: [URL]) -> Bool {
+        guard let phone, isConnected else { return false }
+        let files = urls.filter { url in
+            url.isFileURL && (try? url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true
+        }
+        if !files.isEmpty {
+            client?.send(["type": "file.send", "deviceId": phone.id, "paths": files.prefix(20).map(\.path)])
+            host?.feedback.play(.success)
+            return true
+        }
+        if urls.contains(where: \.isFileURL) {
+            postBanner("gossip.file.folder", title: "Only files can go to the phone",
+                       body: "Compress a folder first, then drop the archive.", symbol: "folder")
+            return false
+        }
+        return urls.first.map { openOnPhone($0) } ?? false
+    }
+
+    /// Answers a file the phone offers; declining is what happens on its own after two minutes.
+    func respond(to offer: FileOffer, accept: Bool) {
+        fileOffers.removeAll { $0.id == offer.id }
+        host?.notifications.withdraw(id: Self.offerBannerPrefix + offer.transferId)
+        client?.send(["type": "file.respond", "transferId": offer.transferId, "accept": accept])
+    }
+
+    func cancel(_ transfer: FileTransfer) {
+        client?.send(["type": "file.cancel", "transferId": transfer.transferId])
+    }
+
+    func reveal(_ transfer: FileTransfer) {
+        guard let path = transfer.path else { return }
+        host?.workspace.revealInFinder(URL(fileURLWithPath: path))
+    }
+
+    /// A banner's Accept or Decline on a file offer.
+    func notificationEvent(_ event: DropletNotificationEvent) {
+        guard case .action(let id, let actionID) = event, id.hasPrefix(Self.offerBannerPrefix),
+              let offer = fileOffers.first(where: { Self.offerBannerPrefix + $0.transferId == id }) else { return }
+        respond(to: offer, accept: actionID == "accept")
+    }
+
+    private func phoneName(_ deviceId: String) -> String {
+        devices.first { $0.id == deviceId }?.name ?? "Your phone"
+    }
+
     private func postBanner(_ id: String, title: String, body: String?, symbol: String) {
         host?.notifications.post(DropletNotification(id: id, title: title, body: body, systemImage: symbol))
     }
@@ -1028,7 +1142,14 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
 
     private func publishActivity() {
         activitySubject.send(activityNotification.map { notification in
-            LiveActivityState(priority: .status, accessibilityTitle: "\(notification.appName): \(notification.headline)")
+            let title = "\(notification.appName): \(notification.headline)"
+            guard let live = notification.live, live.isCall else { return LiveActivityState(priority: .status, accessibilityTitle: title) }
+            // A call is Droppy's own kind: it stands down beside a call of Droppy's, rings at attention, then counts up.
+            guard let started = live.chronometerDate else {
+                return LiveActivityState(priority: .attention, kind: .call, accessibilityTitle: "Incoming call: \(notification.headline)")
+            }
+            return LiveActivityState(priority: .status, kind: .call, accessibilityTitle: "Call: \(notification.headline)",
+                                     accessibilityValue: { Duration.seconds(max(0, Date().timeIntervalSince(started))).formatted(.time(pattern: .minuteSecond)) })
         })
     }
 
@@ -1090,7 +1211,7 @@ extension GossipDroplet {
         ]
         if hudFirst {
             droplet.notifications.insert(PhoneNotification(
-                deviceId: "pixel", id: "6", appPackage: "com.whatsapp", appName: "WhatsApp", title: "Grupo del viernes: Diego Hernández",
+                deviceId: "pixel", id: "6", appPackage: "org.telegram.messenger", appName: "Telegram", title: "Grupo del viernes: Diego Hernández",
                 body: sampleBody, iconBase64: nil,
                 hasReply: true, timestamp: now, replay: nil, actions: [NotificationAction(index: 1, title: "Mark as read"),
                                                                      NotificationAction(index: 2, title: "Mute")],
@@ -1134,6 +1255,11 @@ extension GossipDroplet {
             // Nothing in progress and nothing playing: home fills with the latest notifications.
             droplet.notifications.removeAll { $0.live != nil }
             droplet.nowPlaying = [:]
+        }
+        if ProcessInfo.processInfo.environment["GOSSIP_SAMPLE_FILES"] != nil {
+            droplet.fileOffers = [FileOffer(transferId: "f1", deviceId: "pixel", name: "PXL_20261204_1830.mp4", size: 48_200_000)]
+            droplet.transfers = [FileTransfer(transferId: "f2", deviceId: "pixel", name: "Presupuesto viaje.pdf", size: 820_000,
+                                              outgoing: true, state: "sending", bytes: 530_000)]
         }
         let today = Date().timeIntervalSince1970
         droplet.history = [
@@ -1325,6 +1451,14 @@ extension GossipDroplet: MCPToolProviding {
                                + "Returns once the phone has it; delivery is not confirmed.",
                            inputSchemaJSON: #"{"type":"object","properties":{"to":{"type":"string"},"body":{"type":"string","minLength":1,"maxLength":1600}},"required":["to","body"]}"#,
                            isDestructive: true),
+            DropletMCPTool(name: "open_on_phone", title: "Open a link on the phone",
+                           summary: "Opens {\"url\"}, an http or https link, on the Android phone in its default app.",
+                           inputSchemaJSON: #"{"type":"object","properties":{"url":{"type":"string","maxLength":2048}},"required":["url"]}"#),
+            DropletMCPTool(name: "call_number", title: "Call a number from the phone",
+                           summary: "The phone calls {\"to\"}, a phone number (find_contact gives one). The call rings a real "
+                               + "person and its audio stays on the phone.",
+                           inputSchemaJSON: #"{"type":"object","properties":{"to":{"type":"string","maxLength":30}},"required":["to"]}"#,
+                           isDestructive: true),
             DropletMCPTool(name: "find_contact", title: "Find a contact on the phone",
                            summary: "Searches the phone's contacts by name or number: {\"query\"}. Returns up to 6 matches as "
                                + "a JSON array of {name, number}, for send_sms.",
@@ -1395,6 +1529,16 @@ extension GossipDroplet: MCPToolProviding {
             }
             client?.send(["type": "messages.send", "phoneId": phone.id, "address": to, "body": body])
             return "Handed to \(phone.name) to send to \(to)."
+        case "open_on_phone":
+            guard let url = (arguments["url"] as? String).flatMap({ URL(string: $0.trimmingCharacters(in: .whitespaces)) }),
+                  openOnPhone(url) else { throw ToolError("Pass {\"url\"}: an http or https link.") }
+            return "Opening it on \(phone.name)."
+        case "call_number":
+            guard let to = (arguments["to"] as? String)?.trimmingCharacters(in: .whitespaces), Self.isPhoneNumber(to) else {
+                throw ToolError("Pass {\"to\"}: a phone number.")
+            }
+            call(to)
+            return "\(phone.name) is calling \(to)."
         case "find_contact":
             guard let query = (arguments["query"] as? String)?.trimmingCharacters(in: .whitespaces), !query.isEmpty,
                   query.count <= 100 else { throw ToolError("Pass {\"query\"}: part of a name or a number.") }
