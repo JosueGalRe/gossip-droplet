@@ -507,6 +507,11 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
     }
 
     @discardableResult
+    /// A notification's link, in the Mac's browser; only ever on a click.
+    func openLink(_ url: URL) {
+        host?.workspace.open(url)
+    }
+
     func copyCode(_ code: String) -> Bool {
         guard host?.workspace.copyToPasteboard(code) == true else { return false }
         host?.feedback.play(.success)
@@ -1078,7 +1083,7 @@ extension GossipDroplet {
                               body: "Mamá: ya llegamos", iconBase64: nil, hasReply: true, timestamp: now - 600_000, replay: nil),
             PhoneNotification(deviceId: "pixel", id: "2", appPackage: "com.google.android.gm", appName: "Gmail",
                               title: "Railway", body: "Your deployment succeeded", iconBase64: nil, hasReply: false,
-                              timestamp: now - 3_600_000, replay: nil),
+                              timestamp: now - 3_600_000, replay: nil, links: ["https://railway.com/project/gossip"]),
             PhoneNotification(deviceId: "pixel", id: "3", appPackage: "com.google.android.apps.messaging",
                               appName: "Messages", title: "+503 7000 0000", body: "Tu código es 482913", iconBase64: nil,
                               hasReply: true, timestamp: now - 7_200_000, replay: nil),
@@ -1088,7 +1093,8 @@ extension GossipDroplet {
                 deviceId: "pixel", id: "6", appPackage: "com.whatsapp", appName: "WhatsApp", title: "Grupo del viernes: Diego Hernández",
                 body: sampleBody, iconBase64: nil,
                 hasReply: true, timestamp: now, replay: nil, actions: [NotificationAction(index: 1, title: "Mark as read"),
-                                                                     NotificationAction(index: 2, title: "Mute")]), at: 0)
+                                                                     NotificationAction(index: 2, title: "Mute")],
+                links: sampleHUD == "link" ? ["https://www.instagram.com/reel/DQx4abcdEfGhIjk/?igsh=MTRmZ2x0"] : nil), at: 0)
         }
         droplet.nowPlaying = ["pixel": NowPlaying(title: "Midnight City", artist: "M83", isPlaying: true, positionMs: 60_000,
                                                   durationMs: 243_000, packageName: "com.spotify.music", artworkBase64: nil,

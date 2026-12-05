@@ -115,3 +115,17 @@ struct MediaExtrasTests {
         #expect(!GossipDroplet.isPhoneNumber("---"))
     }
 }
+
+struct NotificationLinkTests {
+    @Test func opensOnlyAWebLinkWithAHost() throws {
+        let json = #"{"deviceId":"p","id":"1","appPackage":"com.google.android.gm","appName":"Gmail","title":"t","body":"b","hasReply":false,"timestamp":1,"links":["javascript:alert(1)","https:///nohost","https://www.github.com/a/b/issues/1"]}"#
+        let notification = try JSONDecoder().decode(PhoneNotification.self, from: Data(json.utf8))
+        #expect(notification.link?.absoluteString == "https://www.github.com/a/b/issues/1")
+        #expect(notification.link?.siteName == "github.com")
+    }
+
+    @Test func noLinksNoButton() throws {
+        let json = #"{"deviceId":"p","id":"1","appPackage":"a","appName":"A","title":"t","body":"b","hasReply":false,"timestamp":1,"links":["mailto:a@b.c"]}"#
+        #expect(try JSONDecoder().decode(PhoneNotification.self, from: Data(json.utf8)).link == nil)
+    }
+}

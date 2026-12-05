@@ -109,11 +109,26 @@ struct PhoneNotification: Decodable, Equatable {
     var actions: [NotificationAction]? = nil
     var smartReplies: [String]? = nil
     var live: LiveInfo? = nil
+    /// The `http(s)` links in its text, the app's own (an email's "view it on GitHub") first.
+    var links: [String]? = nil
 
     var key: String { "\(deviceId)|\(id)" }
     var date: Date { Date(timeIntervalSince1970: TimeInterval(timestamp) / 1000) }
     var headline: String { title.isEmpty ? appName : title }
     var otpCode: String? { OTPCode.find(in: "\(title) \(body)") }
+    /// The first link worth opening on this Mac: `http` or `https` with a host, nothing else the phone sends.
+    var link: URL? {
+        links?.lazy.compactMap(URL.init(string:))
+            .first { ["http", "https"].contains($0.scheme?.lowercased() ?? "") && $0.host?.isEmpty == false }
+    }
+}
+
+extension URL {
+    /// The site a link opens, for its button: `github.com`, not the whole address.
+    var siteName: String {
+        let host = host ?? absoluteString
+        return host.hasPrefix("www.") ? String(host.dropFirst(4)) : host
+    }
 }
 
 /// Finds a one-time code in a notification: 4 to 8 digits, only when the text says it is a code, so an amount, a date

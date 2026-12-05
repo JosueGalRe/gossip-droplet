@@ -74,7 +74,7 @@ struct SenderAvatar: View {
     }
 }
 
-/// The ways to act on a notification in one row: copy its code, a suggested reply, then the app's own buttons.
+/// The ways to act on a notification in one row: copy its code, open its link, a suggested reply, then the app's own buttons.
 struct QuickActions: View {
     @ObservedObject var droplet: GossipDroplet
     let notification: PhoneNotification
@@ -85,6 +85,10 @@ struct QuickActions: View {
             if let code = notification.otpCode {
                 Button { droplet.copyCode(code) } label: { Label("Copy \(code)", systemImage: "doc.on.doc") }
                     .buttonStyle(DroppyWashPillButtonStyle(height: DroppyWashSize.row, tone: .accent(AdaptiveColors.selectionBlueAuto)))
+            }
+            if let link = notification.link {
+                Button { droplet.openLink(link) } label: { Label(link.siteName, systemImage: "link") }
+                    .help(link.absoluteString)
             }
             ForEach((notification.smartReplies ?? []).prefix(limit), id: \.self) { reply in
                 Button(reply) { droplet.quickReply(reply, to: notification) }
@@ -100,7 +104,8 @@ struct QuickActions: View {
     }
 
     static func hasAny(_ notification: PhoneNotification) -> Bool {
-        notification.otpCode != nil || !(notification.smartReplies ?? []).isEmpty || !(notification.actions ?? []).isEmpty
+        notification.otpCode != nil || notification.link != nil || !(notification.smartReplies ?? []).isEmpty
+            || !(notification.actions ?? []).isEmpty
     }
 }
 
