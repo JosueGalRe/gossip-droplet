@@ -345,6 +345,18 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
             guard let result = try? decoder.decode(HotspotResult.self, from: line) else { return }
             hotspotRequested = nil
             host?.feedback.play(result.ok ? .success : .failure)
+        case "files.error":
+            guard let object = try? JSONSerialization.jsonObject(with: line) as? [String: Any],
+                  let deviceId = object["deviceId"] as? String, let reason = object["reason"] as? String else { return }
+            let name = phoneName(deviceId)
+            let message = switch reason {
+            case "disabled": "Turn on Files on your Mac in Gossip on \(name)."
+            case "no_permission": "Allow Gossip all files access on \(name)."
+            case "timeout": "\(name) didn't answer. Check that Gossip is up to date and running there."
+            default: "Gossip couldn't show \(name)'s files in Finder."
+            }
+            host?.feedback.play(.failure)
+            postBanner("gossip.files", title: "Files", body: message, symbol: "folder.badge.questionmark")
         case "file.offer":
             guard let offer = try? decoder.decode(FileOffer.self, from: line),
                   !fileOffers.contains(where: { $0.id == offer.id }) else { return }
@@ -829,6 +841,12 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
         client?.send(["type": "url.open", "deviceId": phone.id, "url": url.absoluteString])
         host?.feedback.play(.success)
         return true
+    }
+
+    /// The phone's storage as a read-only volume in Finder, served and mounted by Gossip.
+    func showFilesInFinder() {
+        guard let phone else { return }
+        client?.send(["type": "files.show", "deviceId": phone.id])
     }
 
     /// An http(s) link copied on this Mac, for "Open copied link on the phone".

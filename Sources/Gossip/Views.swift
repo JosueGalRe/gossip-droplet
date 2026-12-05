@@ -829,6 +829,7 @@ private struct PhoneOptions: View {
         }
         items.append(DropletLiquidMenuItem(title: "Mirror the screen…", systemImage: "rectangle.on.rectangle",
                                            beginsGroup: true) { droplet.openInGossip("mirror") })
+        items.append(DropletLiquidMenuItem(title: "Show files in Finder", systemImage: "folder") { droplet.showFilesInFinder() })
         let recent = droplet.recentApps
         for (index, app) in recent.enumerated() {
             items.append(item(app, beginsGroup: index == 0, groupTitle: index == 0 ? "Recent" : nil))
