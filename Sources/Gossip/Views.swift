@@ -412,6 +412,13 @@ private struct NotificationList: View {
                                         .monospacedDigit()
                                         .foregroundStyle(AdaptiveColors.notchSurfaceTertiaryText)
                                 }
+                                Spacer(minLength: 0)
+                                SummarizeButton(droplet: droplet, id: group.id, keys: group.notifications.map(\.key)) {
+                                    group.notifications.map { "\($0.headline): \($0.body)" }
+                                }
+                            }
+                            if let text = droplet.summary(for: group.id, keys: group.notifications.map(\.key))?.text {
+                                SummaryText(text: text)
                             }
                             ForEach(group.notifications, id: \.key) { notification in
                                 NotificationRow(droplet: droplet, notification: notification, now: timeline.date)
@@ -427,11 +434,17 @@ private struct NotificationList: View {
                                 Text("Earlier")
                                     .font(.system(size: 11, weight: .semibold))
                                 Spacer(minLength: 0)
+                                SummarizeButton(droplet: droplet, id: "earlier", keys: history.map(\.key)) {
+                                    history.map { "\($0.appName), \($0.headline): \($0.body)" }
+                                }
                                 Button("Clear") { droplet.clearHistory() }
                                     .buttonStyle(DroppyWashPillButtonStyle(height: DroppyWashSize.row))
                                     .help("Forget the notifications that left the phone")
                             }
                             .foregroundStyle(AdaptiveColors.notchSurfaceSecondaryText)
+                            if let text = droplet.summary(for: "earlier", keys: history.map(\.key))?.text {
+                                SummaryText(text: text)
+                            }
                             ForEach(history) { past in
                                 PastNotificationRow(droplet: droplet, past: past, now: timeline.date)
                             }

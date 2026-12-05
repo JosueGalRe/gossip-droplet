@@ -65,6 +65,9 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
     @Published private(set) var ringing: Set<String> = []
     /// Newest first.
     @Published private(set) var notifications: [PhoneNotification] = []
+    /// Apple Intelligence summaries by list (an app's package, or "earlier"), each for the notifications it was made from.
+    @Published private(set) var summaries: [String: NotificationSummary.State] = [:]
+    private var summaryTasks: [String: Task<Void, Never>] = [:]
     @Published private(set) var nowPlaying: [String: NowPlaying] = [:]
     @Published var replyText = ""
     /// The notification shown on its own, in place of the list: all of it, its picture, its buttons, a reply field.
@@ -155,6 +158,8 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
     }
 
     public func deactivate() {
+        summaryTasks.values.forEach { $0.cancel() }
+        summaryTasks = [:]
         bannerEvents = nil
         client?.stop()
         client = nil
@@ -509,6 +514,24 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
     }
 
     func clearHistory() { saveHistory([]) }
+
+    /// The summary of the list `id`, while it still holds exactly `keys`.
+    func summary(for id: String, keys: [String]) -> NotificationSummary.State? {
+        summaries[id].flatMap { $0.keys == keys ? $0 : nil }
+    }
+
+    func summarize(id: String, keys: [String], lines: [String]) {
+        guard summary(for: id, keys: keys) == nil else { return }
+        withAnimation(DroppyAnimation.notchOpen) { summaries[id] = NotificationSummary.State(keys: keys) }
+        summaryTasks[id]?.cancel()
+        summaryTasks[id] = Task { [weak self] in
+            let text = await NotificationSummary.summarize(lines)
+            guard let self, !Task.isCancelled, self.summaries[id]?.keys == keys else { return }
+            self.summaryTasks[id] = nil
+            withAnimation(DroppyAnimation.notchOpen) { self.summaries[id] = text.map { NotificationSummary.State(keys: keys, text: $0) } }
+            if text == nil { self.host?.feedback.play(.failure) }
+        }
+    }
 
     private func saveHistory(_ list: [PastNotification]) {
         history = list
@@ -1268,6 +1291,16 @@ extension GossipDroplet {
             PastNotification(key: "pixel|h2", appPackage: "org.telegram.messenger", appName: "Telegram", title: "Carlos",
                              body: "Te mando la ubicación", date: today - 9_000),
         ]
+        if ProcessInfo.processInfo.environment["GOSSIP_SAMPLE_SUMMARY"] != nil {
+            // The first group's summary at the top of the notifications page (activation reloads the history, so
+            // "Earlier" never shows in the harness).
+            droplet.notifications.removeAll { $0.live != nil }
+            if let group = droplet.notificationGroups.first {
+                droplet.summaries[group.id] = NotificationSummary.State(
+                    keys: group.notifications.map(\.key),
+                    text: "Ana pregunta si llegas a las 7 y Familia confirmó el almuerzo del domingo; Ana espera respuesta.")
+            }
+        }
         if ProcessInfo.processInfo.environment["GOSSIP_SAMPLE_COMPOSE"] != nil {
             droplet.page = .messages
             droplet.composingNew = true

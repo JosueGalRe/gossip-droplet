@@ -153,3 +153,13 @@ struct FileTransferTests {
         #expect(!GossipDroplet.keepTransfer(old, now: now))
     }
 }
+
+struct NotificationSummaryTests {
+    @Test func promptKeepsTheNewestFortyLinesCutShort() {
+        let lines = (0..<60).map { "line \($0) " + String(repeating: "x", count: 300) }
+        let prompt = NotificationSummary.prompt(lines).split(separator: "\n")
+        #expect(prompt.count == 40)
+        #expect(prompt[0].hasPrefix("- line 0 "))
+        #expect(prompt.allSatisfy { $0.count == 202 })
+    }
+}
