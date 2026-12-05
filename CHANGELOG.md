@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.4.0] - 2026-12-04
+
+- Sent files dropped on the widget to the phone, and brought the phone's files in through a banner with Accept and Decline, then as rows to drag out of the widget.
+- Opened a dropped web link, or the one copied on this Mac, on the phone, and called a contact from Messages.
+- Added a notification button that opens the matching Mac app (Slack, Telegram, Discord and others) and one that opens the notification's link on this Mac.
+- Showed calls as Droppy's own call activity, ringing at attention, with Hang up on the home page.
+- Summarized long app groups and Earlier with Apple Intelligence, on this Mac only and where its model is available.
+- Added Show files in Finder to the phone's options: its storage as a read-only volume.
+- Left the phone's song to Droppy's own music row and player, now that Gossip's Mac app is the Now Playing session, so it shows once; the live activity keeps the phone's live notifications, and each queue row has its cover.
+- Requires the Gossip fork's apps from 2026-12-04 for files, links, calls and Finder; with an older one those stay out of sight or say what to update.
+
 ## [1.3.0] - 2026-12-02
 
 - Added a shortcut that copies the phone's latest login code, and Droppy banners for copied codes, clipboard copies and errors in place of the notice card.

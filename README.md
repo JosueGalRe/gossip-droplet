@@ -18,6 +18,10 @@ you're doing.
   there. Each phone app can be switched to announce or stay quiet.
 - **Media controls** for whatever the phone is playing, also in Droppy's own
   player: the Music widget, the floating player, the lock screen and lyrics.
+- **Files and links:** drop files on the widget to send them to the phone,
+  take the phone's files from a banner, open a link on the phone, and browse
+  the phone's storage in Finder.
+- **Summaries** of long notification lists by Apple Intelligence, on this Mac.
 - **Ring the phone**, and open Gossip's mirroring and pairing.
 - The phone's battery on the **lock screen**, and a **Phone menu** in the
   menu bar.
@@ -70,7 +74,7 @@ point them at your DroppyKit checkout.
 droppykit build
 ditto -c -k --keepParent .build/Gossip.droplet Gossip.droplet.zip
 shasum -a 256 Gossip.droplet.zip > Gossip.droplet.zip.sha256
-gh release create v1.1.0 Gossip.droplet.zip Gossip.droplet.zip.sha256 --title 1.1.0
+gh release create v1.4.0 Gossip.droplet.zip Gossip.droplet.zip.sha256 --title 1.4.0
 ```
 
 ## License
