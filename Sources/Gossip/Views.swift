@@ -875,13 +875,11 @@ struct GossipSettings: View {
                 DropletControlRow(title: pauseTitle) {
                     if droplet.announcementsPausedUntil != nil {
                         Button("Resume") { droplet.pauseAnnouncements(for: nil) }
-                            .buttonStyle(.bordered)
                     } else {
                         HStack(spacing: DroppySpacing.xs) {
                             Button("1 hour") { droplet.pauseAnnouncements(for: 3600) }
                             Button("Until tomorrow") { droplet.pauseAnnouncements(for: untilTomorrow) }
                         }
-                        .buttonStyle(.bordered)
                     }
                 }
                 DropletSliderRow(
@@ -944,7 +942,6 @@ struct GossipSettings: View {
             DropletSettingsCard {
                 DropletControlRow(title: "Pair a new phone") {
                     Button("Pair…") { droplet.openInGossip("pair") }
-                        .buttonStyle(.bordered)
                 }
             }
         }

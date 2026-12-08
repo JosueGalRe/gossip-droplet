@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.5.0] - 2026-12-08
+
+- Added the phone to Thunderstorm: its contacts to text, call or copy, its apps to open on this Mac, and commands that ring it, copy its latest login code, show its messages or files and mirror its screen.
+- Added Command Center tiles: the phone's battery, which opens the phone's menu, and switches for ringing, Do Not Disturb and the hotspot.
+- Added Send to phone to the file tray's quick actions, with the real progress; a web link opens on the phone.
+- Drew the phone's live notification as a ring the size of Droppy's own when it shares the notch with another activity.
+- Requires a Droppy with DroppyKit 1.35.
+
 ## [1.4.0] - 2026-12-04
 
 - Sent files dropped on the widget to the phone, and brought the phone's files in through a banner with Accept and Decline, then as rows to drag out of the widget.

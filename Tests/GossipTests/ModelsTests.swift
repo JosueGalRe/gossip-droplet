@@ -1,3 +1,4 @@
+import DroppyKit
 import Foundation
 import Testing
 @testable import Gossip
@@ -151,6 +152,37 @@ struct FileTransferTests {
         old.updated = now.addingTimeInterval(-31)
         #expect(GossipDroplet.keepTransfer(sent, now: now))
         #expect(!GossipDroplet.keepTransfer(old, now: now))
+    }
+}
+
+struct SentFilesTests {
+    private func transfer(_ id: String, _ state: String, bytes: Int64 = 0) -> FileTransfer {
+        FileTransfer(transferId: id, deviceId: "p", name: id, size: 100, outgoing: true, state: state, bytes: bytes,
+                     updated: Date(timeIntervalSince1970: 0))
+    }
+
+    @Test func followsItsOwnFilesUntilAllHaveEnded() {
+        var sent = SentFiles(count: 2)
+        #expect(sent.status == "Waiting for the phone")
+        var changes = [sent.update([transfer("a", "waiting")]), sent.update([transfer("a", "waiting")])]
+        changes.append(sent.update([transfer("a", "done", bytes: 100), transfer("b", "sending", bytes: 50)]))
+        #expect(sent.fraction == 0.75 && sent.status == "Sending" && sent.outcome == nil)
+        // A later drop's file is not this one's.
+        changes.append(sent.update([transfer("c", "failed")]))
+        changes.append(sent.update([transfer("b", "done", bytes: 100)]))
+        #expect(changes == [true, false, true, false, true])
+        #expect(sent.outcome == .completed(message: "2 files sent to the phone"))
+    }
+
+    @Test func saysHowItFailed() {
+        func outcome(_ states: String...) -> DropletFileTrayActionOutcome? {
+            var sent = SentFiles(count: states.count)
+            _ = sent.update(states.enumerated().map { transfer("\($0)", $1) })
+            return sent.outcome
+        }
+        #expect(outcome("done", "failed") == .failed("Only 1 of 2 files reached the phone."))
+        #expect(outcome("rejected") == .failed("Declined on the phone."))
+        #expect(outcome("cancelled") == .cancelled)
     }
 }
 

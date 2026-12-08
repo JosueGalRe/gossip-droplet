@@ -19,8 +19,13 @@ you're doing.
 - **Media controls** for whatever the phone is playing, also in Droppy's own
   player: the Music widget, the floating player, the lock screen and lyrics.
 - **Files and links:** drop files on the widget to send them to the phone,
-  take the phone's files from a banner, open a link on the phone, and browse
-  the phone's storage in Finder.
+  or drag them to **Send to phone** in the file tray, take the phone's files
+  from a banner, open a link on the phone, and browse the phone's storage in
+  Finder.
+- **Thunderstorm:** type a name to text or call that contact, or an app's to
+  open it from the phone.
+- **Command Center tiles** for the phone's battery, ringing, Do Not Disturb and
+  hotspot.
 - **Summaries** of long notification lists by Apple Intelligence, on this Mac.
 - **Ring the phone**, and open Gossip's mirroring and pairing.
 - The phone's battery on the **lock screen**, and a **Phone menu** in the
@@ -31,7 +36,7 @@ you're doing.
 
 ## Requirements
 
-- [Droppy](https://getdroppy.app) 17.0 or later.
+- [Droppy](https://getdroppy.app) 17.0 with DroppyKit 1.35 or later.
 - [The Gossip fork](https://github.com/JosueGalRe/gossip#getting-the-fork)
   running on the same Mac and paired with your Android phone. Upstream
   Gossip doesn't have the bridge this droplet talks to.
@@ -74,7 +79,7 @@ point them at your DroppyKit checkout.
 droppykit build
 ditto -c -k --keepParent .build/Gossip.droplet Gossip.droplet.zip
 shasum -a 256 Gossip.droplet.zip > Gossip.droplet.zip.sha256
-gh release create v1.4.0 Gossip.droplet.zip Gossip.droplet.zip.sha256 --title 1.4.0
+gh release create v1.5.0 Gossip.droplet.zip Gossip.droplet.zip.sha256 --title 1.5.0
 ```
 
 ## License

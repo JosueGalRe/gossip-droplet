@@ -1,13 +1,13 @@
 {
   "id": "gossip",
   "name": "Gossip",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "summary": "Your Android phone in the notch, via Gossip",
-  "description": "Shows the notifications, battery, media, SMS conversations and clipboard history of the Android phone paired with the Gossip Mac app. Announces new notifications in the notch, replies to, snoozes and dismisses them, keeps a day of past ones, texts any contact, rings the phone, controls its media (queue, shuffle, repeat, volume) from the shelf and Droppy's own player, shows its network and whether it is near, and offers the phone to AI apps when switched on. Needs the Gossip fork with its Droppy bridge running on this Mac.",
+  "description": "Shows the notifications, battery, media, SMS conversations and clipboard history of the Android phone paired with the Gossip Mac app. Announces new notifications in the notch, replies to, snoozes and dismisses them, keeps a day of past ones, texts any contact, rings the phone, controls its media (queue, shuffle, repeat, volume) from the shelf and Droppy's own player, shows its network and whether it is near, finds its contacts and apps in Thunderstorm, adds Command Center tiles and a Send to phone file action, and offers the phone to AI apps when switched on. Needs the Gossip fork with its Droppy bridge running on this Mac.",
   "category": "Productivity",
   "kit": {
     "abi": 1,
-    "minAPI": "1.31.0"
+    "minAPI": "1.35.0"
   },
   "minAppVersion": "17.0.0",
   "capabilities": [
@@ -19,7 +19,10 @@
     "lock-screen",
     "menu-bar",
     "clipboard-write",
-    "media-transport"
+    "media-transport",
+    "file-tray-actions",
+    "thunderstorm",
+    "command-center"
   ],
   "surfaces": [
     "shelf-widget",

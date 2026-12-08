@@ -89,6 +89,8 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
     @Published var recipient: PhoneContact?
     /// Contact searches waiting on Gossip, by request id.
     private var contactRequests: [String: CheckedContinuation<[PhoneContact], Never>] = [:]
+    /// The contacts in Thunderstorm's current results.
+    var foundContacts: [PhoneContact] = []
 
     /// Notifications that left the phone in the last day, newest first; text only.
     @Published private(set) var history: [PastNotification] = []
@@ -727,6 +729,14 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
         if composing { host?.shelf.requestKeyboardFocus() }
     }
 
+    /// From Thunderstorm: the composer, addressed to this contact.
+    func compose(to contact: PhoneContact) {
+        composeNew(true)
+        recipient = contact
+        reveal(.messages)
+        host?.shelf.requestKeyboardFocus()
+    }
+
     /// A number typed in the recipient field, when it reads as one.
     var typedNumber: String? {
         let query = recipientQuery.trimmingCharacters(in: .whitespaces)
@@ -883,15 +893,19 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
     // MARK: Files
 
     static let offerBannerPrefix = "gossip.file."
+    /// What Gossip takes in one go.
+    static let maxFilesPerDrop = 20
+
+    nonisolated static func isRegularFile(_ url: URL) -> Bool {
+        url.isFileURL && (try? url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true
+    }
 
     /// Files go to the phone, which asks there before saving them; a web link opens on the phone.
     func receiveDrop(_ urls: [URL]) -> Bool {
         guard let phone, isConnected else { return false }
-        let files = urls.filter { url in
-            url.isFileURL && (try? url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true
-        }
+        let files = urls.filter(Self.isRegularFile)
         if !files.isEmpty {
-            client?.send(["type": "file.send", "deviceId": phone.id, "paths": files.prefix(20).map(\.path)])
+            client?.send(["type": "file.send", "deviceId": phone.id, "paths": files.prefix(Self.maxFilesPerDrop).map(\.path)])
             host?.feedback.play(.success)
             return true
         }
@@ -1184,13 +1198,17 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
     private func publishActivity() {
         activitySubject.send(activityNotification.map { notification in
             let title = "\(notification.appName): \(notification.headline)"
-            guard let live = notification.live, live.isCall else { return LiveActivityState(priority: .status, accessibilityTitle: title) }
+            guard let live = notification.live, live.isCall else {
+                return LiveActivityState(priority: .status, accessibilityTitle: title, joinsPersistentActivitySet: true)
+            }
             // A call is Droppy's own kind: it stands down beside a call of Droppy's, rings at attention, then counts up.
             guard let started = live.chronometerDate else {
-                return LiveActivityState(priority: .attention, kind: .call, accessibilityTitle: "Incoming call: \(notification.headline)")
+                return LiveActivityState(priority: .attention, kind: .call, accessibilityTitle: "Incoming call: \(notification.headline)",
+                                         joinsPersistentActivitySet: true)
             }
             return LiveActivityState(priority: .status, kind: .call, accessibilityTitle: "Call: \(notification.headline)",
-                                     accessibilityValue: { Duration.seconds(max(0, Date().timeIntervalSince(started))).formatted(.time(pattern: .minuteSecond)) })
+                                     accessibilityValue: { Duration.seconds(max(0, Date().timeIntervalSince(started))).formatted(.time(pattern: .minuteSecond)) },
+                                     joinsPersistentActivitySet: true)
         })
     }
 
@@ -1408,7 +1426,11 @@ extension GossipDroplet: LiveActivityProviding {
         )
     }
 
-    public func makeCompanionCompact(context: CompactLiveActivityContext) -> AnyView { makeCompactTrailing(context: context) }
+    public var companionMarkShape: DropletCompanionMarkShape { .ring }
+
+    public func makeCompanionCompact(context: CompactLiveActivityContext) -> AnyView {
+        AnyView(ActivityCompanion(droplet: self, ringDiameter: context.ringDiameter, slotSize: context.slotSize))
+    }
 
     public func makeCompanionDetail(context: LiveActivityContext) -> AnyView? { nil }
 }

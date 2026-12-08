@@ -243,22 +243,59 @@ struct ActivityTrailing: View {
         Group {
             if let notification = droplet.activityNotification {
                 if let fraction = notification.live?.fraction {
-                    ZStack {
-                        Circle().stroke(AdaptiveColors.notchSurfaceCardFill, lineWidth: DroppyLiveActivityMetrics.progressRingLineWidth)
-                        Circle().trim(from: 0, to: fraction)
-                            .stroke(Color.green, style: StrokeStyle(lineWidth: DroppyLiveActivityMetrics.progressRingLineWidth, lineCap: .round))
-                            .rotationEffect(.degrees(-90))
-                    }
-                    .frame(width: DroppyLiveActivityMetrics.progressRingSize, height: DroppyLiveActivityMetrics.progressRingSize)
-                    .offset(x: ringShift)
+                    ActivityRing(fraction: fraction, diameter: DroppyLiveActivityMetrics.progressRingSize)
+                        .offset(x: ringShift)
                 } else if notification.live?.chronometerDate != nil {
                     LiveTime(live: notification.live)
                 } else {
-                    Image(systemName: notification.live?.isCall == true ? "phone.fill" : "dot.radiowaves.left.and.right")
-                        .foregroundStyle(notification.live?.isCall == true ? Color.green : AdaptiveColors.notchSurfacePrimaryText)
+                    ActivitySymbol(live: notification.live)
                 }
             }
         }
         .font(.system(size: DroppyLiveActivityMetrics.iconSize, weight: .medium))
+    }
+}
+
+/// The round mark beside one of Droppy's own activities: the ring at the size of Droppy's, or the symbol (a running time
+/// doesn't fit there).
+struct ActivityCompanion: View {
+    @ObservedObject var droplet: GossipDroplet
+    let ringDiameter: CGFloat
+    let slotSize: CGSize
+
+    var body: some View {
+        if let notification = droplet.activityNotification {
+            if let fraction = notification.live?.fraction {
+                // The outer edge of the stroke is the ring's diameter here.
+                ActivityRing(fraction: fraction, diameter: ringDiameter - DroppyLiveActivityMetrics.progressRingLineWidth)
+            } else {
+                ActivitySymbol(live: notification.live)
+                    .font(.system(size: min(slotSize.width, slotSize.height) * 0.7, weight: .medium))
+            }
+        }
+    }
+}
+
+private struct ActivityRing: View {
+    let fraction: Double
+    let diameter: CGFloat
+
+    var body: some View {
+        ZStack {
+            Circle().stroke(AdaptiveColors.notchSurfaceCardFill, lineWidth: DroppyLiveActivityMetrics.progressRingLineWidth)
+            Circle().trim(from: 0, to: fraction)
+                .stroke(Color.green, style: StrokeStyle(lineWidth: DroppyLiveActivityMetrics.progressRingLineWidth, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+        }
+        .frame(width: diameter, height: diameter)
+    }
+}
+
+private struct ActivitySymbol: View {
+    let live: LiveInfo?
+
+    var body: some View {
+        Image(systemName: live?.isCall == true ? "phone.fill" : "dot.radiowaves.left.and.right")
+            .foregroundStyle(live?.isCall == true ? Color.green : AdaptiveColors.notchSurfacePrimaryText)
     }
 }

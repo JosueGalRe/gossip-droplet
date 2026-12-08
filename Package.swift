@@ -12,7 +12,7 @@ let package = Package(
         .library(name: "Gossip", type: .dynamic, targets: ["Gossip"])
     ],
     dependencies: [
-        .package(url: "https://gitlab.com/droppyformac1/droppykit.git", from: "1.31.0")
+        .package(url: "https://gitlab.com/droppyformac1/droppykit.git", from: "1.35.0")
     ],
     targets: [
         .target(
