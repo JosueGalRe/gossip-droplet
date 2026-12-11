@@ -9,10 +9,16 @@ the notch, the shelf, the lock screen and the menu bar.
 
 - Droplet id: `gossip`. It is also `GossipDroplet.id` in Swift and `id` in `droplet.json`; the three must agree or the loader refuses the bundle.
 - Swift product: `Gossip`, a dynamic library. The harness target is `GossipHarness`.
-- SDK checkout: `/Users/josuegalre/projects/personal/droppykit` (DroppyKit 1.30.0). Docs online: https://getdroppy.app/docs/droppykit
-- Host: Droppy 15.3 or later, which runs an unsigned bundle once its user approves that build under Settings, Store, Local droplets and asks again each time it opens, or the free Droppy Playground (https://getdroppy.app/download/playground), which loads unsigned bundles without asking.
+- SDK checkout: `/Users/josuegalre/projects/personal/droppykit`. Docs online: https://getdroppy.app/docs/droppykit
+- Host: see `minAppVersion` and `kit.minAPI` in `droplet.json`. Droppy runs an unsigned bundle once its user approves that build under Settings, Store, Local droplets and asks again each time it opens. The free Droppy Playground (https://getdroppy.app/download/playground) loads unsigned bundles without asking.
 
 ## The loop
+
+Run `swift test --package-path Tests` for the droplet tests. Keep the test target in
+`Tests/Package.swift`: the Store rejects it in the root manifest. Run the SDK scripts
+with `PYTHONDONTWRITEBYTECODE=1`. For visual changes follow `.droppykit/DESIGN.md`.
+Render with `--shot-height 4000` for paired layouts and `GOSSIP_SAMPLE_HUD_OPEN=1`
+to keep the sample HUD from timing out before its shot.
 
 Every change goes through all of this, in order. A droplet can compile,
 validate and then draw nothing, so a green build is not the end.

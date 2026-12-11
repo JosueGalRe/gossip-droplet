@@ -1,0 +1,25 @@
+# Phone in Droppy
+
+## 1. Identity
+An operating surface for a glance or one action without leaving the Mac app in front. Check the Dynamic Island first, then notch and camera island, both alone and in a row.
+
+## 2. Color
+Use AdaptiveColors notch surface text levels for content, context and timestamps. Selection blue marks the current page or primary action. Green, blue and gray connection dots always have a text label. Red means a failure or low charge.
+
+## 3. Type
+System font, 13 pt semibold for a focused sender, 12 pt for row titles, controls and body text, 11 pt for previews, 10 pt for times, 9 pt for counts. Use monospaced digits for changing numbers.
+
+## 4. Layout
+Phone is 420 pt solo or 220 pt paired, 176 pt tall. Only a focused notification or conversation can grow. Apply the host insets once. Wrap the header only when the host supplies a wrap. Leave it fixed while the results or conversation scroll vertically. Quick actions scroll horizontally.
+
+## 5. Components
+The battery opens status. PageSwitch owns inbox counts. Home fits whole 36 pt rows with DroppySpacing.xs gaps: reserve space for calls and offers, then one message before transfers, live updates and music. PhoneSearch stays above results. Use row wash controls and Liquid menus for actions.
+
+## 6. Interaction
+Use Droppy's transitions. Overlay hover actions in the space reserved for the timestamp. On a HUD, × closes locally; the crossed bell removes the notification on the phone. A failed send offers Retry; an unconfirmed send requires checking the phone first.
+
+## 7. Surfaces
+Droppy owns the shell and its motion. Only content tiles and inputs get notchSurfaceCardFill with continuous corners or a capsule.
+
+## 8. Accessibility and limits
+Name symbol buttons by action and destination. Private previews redact content, imagery and accessible labels together; opening a detail is explicit. Sharing indicators are best effort, so manual privacy is available even in a paired row.
