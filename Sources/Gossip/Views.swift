@@ -259,7 +259,9 @@ struct PhoneWidget: View {
                 Spacer(minLength: 0)
                 controls
             }
-            .frame(height: context.layout.metrics.headerHeight)
+            // Keep the same badge clearance in a shorter paired row, using the gap below the header.
+            .frame(height: DroppyWidgetMetrics.single.headerHeight)
+            .frame(height: context.layout.metrics.headerHeight, alignment: .top)
         }
     }
 
@@ -394,7 +396,7 @@ private struct PageSwitch: View {
 
     private func segment(_ page: GossipDroplet.Page, symbol: String, label: String, count: Int = 0) -> some View {
         let wide = count > 9
-        return Button { droplet.select(page) } label: { Image(systemName: symbol).offset(y: wide ? 3 : 0) }
+        return Button { droplet.select(page) } label: { Image(systemName: symbol) }
             .buttonStyle(DroppyWashChoiceButtonStyle(isSelected: droplet.page == page, accent: AdaptiveColors.selectionBlueAuto, isIconOnly: true))
             .overlay(alignment: .topTrailing) {
                 if count > 0 {
@@ -404,7 +406,7 @@ private struct PageSwitch: View {
                         .foregroundStyle(page == .messages ? AdaptiveColors.selectionForegroundAuto : .white)
                         .padding(.horizontal, 3).frame(minWidth: 13, minHeight: wide ? 11 : 13)
                         .background(page == .messages ? AdaptiveColors.selectionBlueAuto : Color(white: 0.26), in: Capsule())
-                        .offset(x: wide ? 4 : 3, y: -2)
+                        .offset(x: wide ? 4 : 3, y: -5)
                         .allowsHitTesting(false)
                         .transition(DroppyTransition.element)
                 }

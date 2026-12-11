@@ -15,7 +15,7 @@ Phone is 420 pt solo or 220 pt paired, 176 pt tall. Only a focused notification 
 ## 5. Components
 The battery opens status. PageSwitch owns inbox counts. Home fits whole 36 pt rows with DroppySpacing.xs gaps: reserve space for calls and offers, then one message before transfers, live updates and music. PhoneSearch stays above results. Use row wash controls and Liquid menus for actions.
 
-Keep inbox counts on one line through `99+`. A single digit uses a 13 pt disc; wider counts use an 11 pt capsule with the glyph 3 pt lower inside the same button. Pair the SMS highlight with `selectionForegroundAuto` for Droppy's light and dark accents.
+Keep all four glyphs centered regardless of count. Align badges 5 pt above the buttons, reserving the same clearance in paired rows. Keep counts on one line through `99+`: a 13 pt disc for a single digit, an 11 pt capsule for wider counts. Pair the SMS highlight with `selectionForegroundAuto` for Droppy's light and dark accents.
 
 ## 6. Interaction
 Use Droppy's transitions. Overlay hover actions in the space reserved for the timestamp. On a HUD, × closes locally; the crossed bell removes the notification on the phone. A failed send offers Retry; an unconfirmed send requires checking the phone first.
