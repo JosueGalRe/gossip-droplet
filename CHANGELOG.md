@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.9.0] - 2026-12-11
+
+- Added recent conversation bubbles, replies and native chat links when the phone supplies the destination.
+- Added optional Bluetooth privacy, nearby quiet mode and connection alerts.
+- Showed the phone's last shared location, time and accuracy in phone status and offline on Home.
+- Loaded phone app settings as they scroll into view.
+
 ## [1.8.0] - 2026-12-11
 
 - Kept drafts per conversation and notification in memory. Added sending, retry and unconfirmed states backed by Gossip's phone acknowledgements.
