@@ -181,10 +181,32 @@ struct ConnectionGate<Content: View>: View {
                 Button("Pair a phone") { droplet.openInGossip("pair") }
                     .buttonStyle(DroppyWashPillButtonStyle(height: DroppyWashSize.row, tone: .accent(AdaptiveColors.selectionBlueAuto)))
             }
-        } else if droplet.phone?.online == false, droplet.page == .home {
-            Message(text: "Phone offline · Waiting to reconnect…")
+        } else if let phone = droplet.phone, !phone.online, droplet.page == .home {
+            VStack(alignment: .leading, spacing: DroppySpacing.sm) {
+                Message(text: "Phone offline · Waiting to reconnect…")
+                if !droplet.privatePreviews, let fix = phone.location, fix.mapsURL != nil {
+                    LocationButton(droplet: droplet, device: phone.id, fix: fix)
+                }
+            }
         } else {
             content()
+        }
+    }
+}
+
+private struct LocationButton: View {
+    let droplet: GossipDroplet
+    let device: String
+    let fix: GossipDevice.LastLocation
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: DroppySpacing.xs) {
+            Text("Last location · ±\(fix.accuracy) m").font(.system(size: 12, weight: .semibold))
+            Text(fix.date.formatted(date: .abbreviated, time: .shortened))
+                .font(.system(size: 11))
+                .foregroundStyle(AdaptiveColors.notchSurfaceSecondaryText)
+            Button("Open in Maps") { droplet.openLocation(device) }
+                .buttonStyle(DroppyWashPillButtonStyle(height: DroppyWashSize.row))
         }
     }
 }
@@ -301,6 +323,19 @@ struct PhoneWidget: View {
                         Label(network.label, systemImage: network.symbol)
                     }
                     if phone.near == true { Label("Nearby", systemImage: "dot.radiowaves.left.and.right") }
+                    if !droplet.privatePreviews, let fix = phone.location, fix.mapsURL != nil {
+                        LocationButton(droplet: droplet, device: phone.id, fix: fix)
+                        Button("Forget location") {
+                            Task {
+                                if await DropletConfirmationDialog.confirm(title: "Forget last location?",
+                                    message: "This removes the saved location from this Mac. Turn off sharing on the phone to stop updates.",
+                                    confirmTitle: "Forget", symbol: "location.slash") {
+                                    droplet.clearLocation(phone.id)
+                                }
+                            }
+                        }
+                        .buttonStyle(DroppyWashPillButtonStyle(height: DroppyWashSize.row))
+                    }
                     Button(droplet.manualPrivacy ? "Turn off manual privacy" : "Hide previews") {
                         droplet.setPrivacy(manual: !droplet.manualPrivacy)
                     }

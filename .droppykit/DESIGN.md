@@ -27,3 +27,4 @@ Droppy owns the shell and its motion. Only content tiles and inputs get notchSur
 
 ## 8. Accessibility and limits
 Name symbol buttons by action and destination. Private previews redact content, imagery and accessible labels together; opening a detail is explicit. Sharing indicators are best effort, so manual privacy is available even in a paired row.
+Keep the last location inside phone status, with capture time and accuracy before opening Maps. Hide it in private mode. Automation switches describe their trigger and result and start off.

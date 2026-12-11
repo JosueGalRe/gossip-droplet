@@ -640,6 +640,15 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
         return ringing.contains(phone.id)
     }
 
+    func openLocation(_ id: String) {
+        guard !privatePreviews, let phone, id == phone.id, let url = phone.location?.mapsURL else { return }
+        openLink(url)
+    }
+
+    func clearLocation(_ id: String) {
+        client?.send(["type": "location.clear", "deviceId": id])
+    }
+
     func ringPhone() {
         guard let phone else { return }
         client?.send(["type": "ring", "deviceId": phone.id])
@@ -1631,6 +1640,12 @@ extension GossipDroplet {
                                         hotspot: .init(enabled: false, ssid: nil), near: true, lockOnLeave: false,
                                         network: .init(transport: "wifi", level: 3))]
         let now = Int64(Date().timeIntervalSince1970 * 1000)
+        if ProcessInfo.processInfo.environment["GOSSIP_SAMPLE_LOCATION"] != nil {
+            droplet.devices = [GossipDevice(id: "pixel", name: "Pixel 9 Pro XL", type: "android-phone", online: false,
+                                            battery: .init(level: 28, charging: false), near: false,
+                                            location: .init(latitudeE6: 37_334_900, longitudeE6: -122_009_020,
+                                                            accuracy: 1200, timestamp: now - 3_600_000))]
+        }
         droplet.notifications = [
             PhoneNotification(deviceId: "pixel", id: "1", appPackage: "com.whatsapp", appName: "WhatsApp", title: "Ana",
                               body: "¿Llegas a las 7?", iconBase64: nil, hasReply: true, timestamp: now - 60_000, replay: nil,

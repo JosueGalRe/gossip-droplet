@@ -25,6 +25,21 @@ struct GossipDevice: Decodable, Equatable, Identifiable {
     var lockOnLeave: Bool? = nil
     /// How the phone is online, when it reports it.
     var network: Network? = nil
+    var location: LastLocation? = nil
+
+    struct LastLocation: Decodable, Equatable {
+        let latitudeE6: Int
+        let longitudeE6: Int
+        let accuracy: Int
+        let timestamp: Int64
+
+        var date: Date { Date(timeIntervalSince1970: Double(timestamp) / 1000) }
+        var mapsURL: URL? {
+            guard (-90_000_000...90_000_000).contains(latitudeE6), (-180_000_000...180_000_000).contains(longitudeE6),
+                  (1...100_000).contains(accuracy), timestamp > 0 else { return nil }
+            return URL(string: "https://maps.apple.com/?ll=\(Double(latitudeE6) / 1e6),\(Double(longitudeE6) / 1e6)&q=Phone")
+        }
+    }
 
     struct Hotspot: Decodable, Equatable {
         let enabled: Bool

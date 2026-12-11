@@ -98,4 +98,10 @@ struct AppChatsTests {
         #expect(!chats[item].contains { $0.text.contains("123456") })
     }
 
+    @Test func lastFixUsesSignedCoordinatesAndRejectsImpossibleValues() {
+        let fix = GossipDevice.LastLocation(latitudeE6: 13_700_000, longitudeE6: -89_200_000, accuracy: 800, timestamp: 5000)
+        #expect(fix.mapsURL?.absoluteString == "https://maps.apple.com/?ll=13.7,-89.2&q=Phone")
+        #expect(fix.date == Date(timeIntervalSince1970: 5))
+        #expect(GossipDevice.LastLocation(latitudeE6: 90_000_001, longitudeE6: 0, accuracy: 1, timestamp: 5000).mapsURL == nil)
+    }
 }

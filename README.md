@@ -24,6 +24,10 @@ you're doing.
   (40 per conversation, up to 50 conversations); dismissed chats are read-only under Earlier. Clear removes this history.
 - **Automations:** in Gossip's Droppy settings, hide previews away from Bluetooth range, silence notification cards
   nearby, or get alerts after eight seconds disconnected or reconnected. Each rule starts off.
+- **Last location:** on the phone, select the Mac, open **More** and turn on **Share last location**. Allow approximate
+  location and keep sync running. Gossip requests network fixes about every 15 minutes after movement and shares only
+  the latest with that Mac. Pause or restart stops sharing. Click the battery for the saved time, accuracy, Maps and
+  **Forget location**. Home also shows the last fix offline. Hidden previews hide the location too.
 - **Private previews:** switch on Hide previews from the phone menu or battery popover before presenting.
   Automatic detection checks display mirroring and visible sharing indicators every two seconds. Some apps and macOS
   privacy settings hide these indicators. Opening a message or notification explicitly reveals its contents.
@@ -54,7 +58,8 @@ you're doing.
 - [The Gossip fork](https://github.com/JosueGalRe/gossip#getting-the-fork)
   running on the same Mac and paired with your Android phone. Upstream
   Gossip doesn't have the bridge this droplet talks to.
-  Update both Gossip apps for reply confirmations. Clipboard edits, automatic privacy, SMS confirmations and
+  Update both Gossip apps for chat history, native chat links, reply confirmations and location sharing.
+  Clipboard edits, automatic privacy, SMS confirmations and
   transfer retries require bridge version 2 on the Mac.
 
 ## Install
