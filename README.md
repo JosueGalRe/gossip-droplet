@@ -1,27 +1,33 @@
 # Gossip for Droppy
 
-Your Android phone in the notch. A [Droppy](https://getdroppy.app) droplet for
+Your Android phone in the Dynamic Island or notch. A [Droppy](https://getdroppy.app) droplet for
 [**the Gossip fork**](https://github.com/JosueGalRe/gossip): it shows what
 Gossip mirrors from your phone and lets you act on it without leaving what
 you're doing.
 
 <p align="center">
-<img src="shots/shelf-widget.png" width="420" alt="The Phone shelf widget: the phone's battery and its latest notifications, with reply and dismiss buttons">
-<img src="shots/hud.png" width="420" alt="A new notification announced on the notch, as a strip and as a card with Dismiss and Reply">
+<img src="shots/island-home.png" width="492" alt="Phone on the Dynamic Island with battery, inbox counts, a delivery, a message and music controls">
+<br>
+<img src="shots/island-hud.png" width="342" alt="A notification with quick replies, close on Mac and dismiss on Android">
 </p>
 
 ## What it does
 
-- **Shelf widgets** for the phone (battery and the latest notifications), its
-  media and its SMS conversations.
-- **New notifications on the notch**, which you can reply to or dismiss right
-  there. Each phone app can be switched to announce or stay quiet.
+- **Phone widget:** click the battery for connection details. Use the bell and message badges to open the right inbox.
+- **Notifications:** close a card on the Mac with ×, or use the crossed bell to dismiss it on Android.
+  Search recent and earlier notifications, prioritize a sender or app, or choose Announce, Show only or Hidden.
+- **Private previews:** switch on Hide previews from the phone menu or battery popover before presenting.
+  Automatic detection checks display mirroring and visible sharing indicators every two seconds. Some apps and macOS
+  privacy settings hide these indicators. Opening a message or notification explicitly reveals its contents.
+- **Drafts:** replies and texts stay in memory until confirmed or the droplet unloads. Check your phone before resending
+  an unconfirmed message. A reply confirmation means Android handed it to the app, not that the recipient read it.
+- **Clipboard:** search the first 500 characters of phone copies, pin a copy or remove it from Gossip on this Mac.
 - **Media controls** for whatever the phone is playing, also in Droppy's own
   player: the Music widget, the floating player, the lock screen and lyrics.
 - **Files and links:** drop files on the widget to send them to the phone,
   or drag them to **Send to phone** in the file tray, take the phone's files
   from a banner, open a link on the phone, and browse the phone's storage in
-  Finder.
+  Finder. **Recent transfers** lists the last 20 results this session. Retry sends the original file to the same phone.
 - **Thunderstorm:** type a name to text or call that contact, or an app's to
   open it from the phone.
 - **Command Center tiles** for the phone's battery, ringing, Do Not Disturb and
@@ -30,7 +36,7 @@ you're doing.
 - **Ring the phone**, and open Gossip's mirroring and pairing.
 - The phone's battery on the **lock screen**, and a **Phone menu** in the
   menu bar.
-- **Shortcuts:** "Ring my phone" and "Show phone messages" take a global
+- **Shortcuts:** Ring, Messages, Notifications, Clipboard and Copy code take a global
   shortcut in Droppy, and `droppy://droplet/gossip/ring`, `/mirror`,
   `/messages` and `/pair` work from Shortcuts, Raycast or a hotkey app.
 
@@ -40,6 +46,8 @@ you're doing.
 - [The Gossip fork](https://github.com/JosueGalRe/gossip#getting-the-fork)
   running on the same Mac and paired with your Android phone. Upstream
   Gossip doesn't have the bridge this droplet talks to.
+  Update both Gossip apps for reply confirmations. Clipboard edits, automatic privacy, SMS confirmations and
+  transfer retries require bridge version 2 on the Mac.
 
 ## Install
 
@@ -53,34 +61,6 @@ you're doing.
 
 Droppy checks this repository's releases for updates when the droplet's
 Settings page opens, or with **Check for updates** in its options menu.
-
-## Developing
-
-You need the [DroppyKit](https://getdroppy.app/docs/droppykit) CLI.
-
-```bash
-droppykit run        # open it in Droppy's Settings panel
-droppykit build      # produce .build/Gossip.droplet
-droppykit validate   # the checks the Store runs
-swift test
-```
-
-`AGENTS.md` is the brief for coding agents, and `.mcp.json` /
-`.cursor/mcp.json` connect the DroppyKit MCP server. Run `droppykit agent` to
-point them at your DroppyKit checkout.
-
-## Releasing
-
-1. Bump `version` in `droplet.json` and add the entry to `CHANGELOG.md`.
-2. Build from a clean checkout, so nothing uncommitted ends up in the bundle,
-   and publish a release whose tag matches the version:
-
-```bash
-droppykit build
-ditto -c -k --keepParent .build/Gossip.droplet Gossip.droplet.zip
-shasum -a 256 Gossip.droplet.zip > Gossip.droplet.zip.sha256
-gh release create v1.5.0 Gossip.droplet.zip Gossip.droplet.zip.sha256 --title 1.5.0
-```
 
 ## License
 
