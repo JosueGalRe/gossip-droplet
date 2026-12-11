@@ -9,6 +9,8 @@ you're doing.
 <img src="shots/island-home.png" width="492" alt="Phone on the Dynamic Island with battery, inbox counts, a delivery, a message and music controls">
 <br>
 <img src="shots/island-hud.png" width="342" alt="A notification with quick replies, close on Mac and dismiss on Android">
+<br>
+<img src="shots/island-chat.png" width="492" alt="A chat in the Dynamic Island with recent messages, quick replies and a reply field">
 </p>
 
 ## What it does
@@ -16,6 +18,10 @@ you're doing.
 - **Phone widget:** click the battery for connection details. Use the bell and message badges to open the right inbox.
 - **Notifications:** close a card on the Mac with ×, or use the crossed bell to dismiss it on Android.
   Search recent and earlier notifications, prioritize a sender or app, or choose Announce, Show only or Hidden.
+- **App chats:** open a notification to read the messages Android included and reply while its reply action is live.
+  The app icon opens the corresponding Slack, Discord or Telegram conversation when Android supplies a supported
+  destination, otherwise the Mac app. The window icon mirrors the phone app. Recent messages stay in memory
+  (40 per conversation, up to 50 conversations); dismissed chats are read-only under Earlier. Clear removes this history.
 - **Private previews:** switch on Hide previews from the phone menu or battery popover before presenting.
   Automatic detection checks display mirroring and visible sharing indicators every two seconds. Some apps and macOS
   privacy settings hide these indicators. Opening a message or notification explicitly reveals its contents.

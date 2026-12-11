@@ -3,12 +3,13 @@ import Foundation
 /// In memory only. An acknowledgement can arrive after the user has switched conversations.
 struct Drafts {
     enum Target: Hashable {
-        case reply(device: String, id: String, title: String)
+        case reply(AppChatID)
         case sms(device: String, address: String)
 
         var device: String {
             switch self {
-            case .reply(let id, _, _), .sms(let id, _): id
+            case .reply(let chat): chat.device
+            case .sms(let id, _): id
             }
         }
     }
@@ -49,5 +50,5 @@ struct Drafts {
 }
 
 extension PhoneNotification {
-    var replyTarget: Drafts.Target { .reply(device: deviceId, id: id, title: title) }
+    var replyTarget: Drafts.Target { .reply(AppChatID(self)) }
 }

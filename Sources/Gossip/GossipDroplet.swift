@@ -56,6 +56,7 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
 
     var contentHeight: CGFloat {
         if page == .notifications, let focused = focusedNotification {
+            if !appChats[focused].isEmpty { return Self.conversationHeight }
             return max(Self.pageHeight, FocusedNotification.height(for: focused, picture: picture(for: focused)))
         }
         return page == .messages && (openThreadID != nil || composingNew) ? Self.conversationHeight : Self.pageHeight
@@ -113,9 +114,12 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
     func sending(_ notification: PhoneNotification) -> Bool { drafts.status(notification.replyTarget) == .sending }
     /// The notification shown on its own, in place of the list: all of it, its picture, its buttons, a reply field.
     @Published private(set) var focusedKey: String?
+    private(set) var appChats = AppChats()
+    private var pendingReplies: [String: String] = [:]
+    private(set) var archivedChat: PhoneNotification?
 
     var focusedNotification: PhoneNotification? {
-        focusedKey.flatMap { key in notifications.first { $0.key == key } }
+        archivedChat ?? focusedKey.flatMap { key in notifications.first { $0.key == key } }
     }
 
     @Published private(set) var threads: [MessageThread] = []
@@ -220,6 +224,8 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
         sendTimeouts.values.forEach { $0.cancel() }
         sendTimeouts = [:]
         drafts = Drafts()
+        pendingReplies = [:]
+        appChats = AppChats()
         summaryTasks.values.forEach { $0.cancel() }
         summaryTasks = [:]
         bannerEvents = nil
@@ -267,6 +273,7 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
         artwork = [:]
         artworkData = [:]
         focusedKey = nil
+        archivedChat = nil
         clipboardHistory = []
         answerContactSearches()
         publishActivity()
@@ -323,7 +330,7 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
         let contacts: [PhoneContact]
     }
 
-    private func handle(_ line: Data) {
+    func handle(_ line: Data) {
         let decoder = JSONDecoder()
         guard let kind = try? decoder.decode(Kind.self, from: line) else { return }
         switch kind.type {
@@ -345,6 +352,12 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
         case "notification.posted":
             guard let posted = try? decoder.decode(PhoneNotification.self, from: line) else { return }
             let previous = notifications.first { $0.key == posted.key }
+            if focusedKey == posted.key, focusedNotification?.replyTarget != posted.replyTarget { unfocus() }
+            if showsNotifications, !isHidden(posted.appPackage) { appChats.receive(posted) }
+            if archivedChat?.replyTarget == posted.replyTarget {
+                archivedChat = nil
+                focusedKey = posted.key
+            }
             notifications.removeAll { $0.key == posted.key }
             notifications.append(posted)
             notifications.sort { $0.timestamp > $1.timestamp }
@@ -371,8 +384,10 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
             if let gone = notifications.first(where: { $0.key == key }) { remember(gone) }
             notifications.removeAll { $0.key == key }
             images[key] = nil
-            // Gone from the phone (read or dismissed there): back to the list.
-            if focusedKey == key { unfocus() }
+            if focusedKey == key {
+                if let chat = history.first(where: { $0.key == key })?.chat { archivedChat = chat }
+                else { unfocus() }
+            }
             // Gone from the phone (read or dismissed there): the card goes too, held or not.
             if hudNotification?.key == key { closeHUD() }
             if callHUDKey == key {
@@ -527,14 +542,27 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
     /// The full widget with this notification on its own (from the list, the narrow card, home or the notch).
     func open(_ notification: PhoneNotification) {
         select(.notifications)
+        archivedChat = nil
         focusedKey = notification.key
         host?.shelf.invalidateLayout(for: Self.widgetID)
         openAlone()
         if focusedNotification?.hasReply == true { host?.shelf.requestKeyboardFocus() }
     }
 
+    func openEarlier(_ chat: PhoneNotification) {
+        if let live = notifications.first(where: { $0.replyTarget == chat.replyTarget }) {
+            open(live)
+        } else {
+            archivedChat = chat
+            focusedKey = chat.key
+            host?.shelf.invalidateLayout(for: Self.widgetID)
+            openAlone()
+        }
+    }
+
     /// Back to the list, at the page's usual height.
     func unfocus() {
+        archivedChat = nil
         focusedKey = nil
         host?.shelf.invalidateLayout(for: Self.widgetID)
     }
@@ -646,9 +674,13 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
         var command: [String: Any]
         let limit: Int
         switch target {
-        case .reply(let device, let id, _):
+        case .reply(let chat):
+            guard let current = notifications.first(where: { $0.replyTarget == target && $0.hasReply }) else {
+                postBanner("gossip.send", title: "Reply unavailable", body: "The phone no longer offers a reply.", symbol: "message")
+                return
+            }
             limit = 4000
-            command = ["type": "reply", "deviceId": device, "id": id, "text": text]
+            command = ["type": "reply", "deviceId": chat.device, "id": current.id, "postedAt": current.timestamp, "text": text]
         case .sms(let device, let address):
             limit = 1600
             command = ["type": "messages.send", "phoneId": device, "address": address, "body": text]
@@ -658,6 +690,7 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
             return
         }
         guard let request = drafts.begin(target) else { return }
+        if case .reply = target { pendingReplies[request] = text }
         command["requestId"] = request
         client?.send(command)
         sendTimeouts[request] = Task { [weak self] in
@@ -668,6 +701,7 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
 
     private func finishSend(_ request: String, device: String, ok: Bool?) {
         guard let target = drafts.complete(request, device: device, ok: ok) else { return }
+        let reply = pendingReplies.removeValue(forKey: request)
         sendTimeouts.removeValue(forKey: request)?.cancel()
         guard ok == true else {
             host?.feedback.play(.failure)
@@ -676,7 +710,10 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
             return
         }
         host?.feedback.play(.success)
-        if focusedNotification?.replyTarget == target { unfocus() }
+        if case .reply(let chat) = target, let reply {
+            appChats.append(AppMessage(timestamp: Int64(Date().timeIntervalSince1970 * 1000),
+                                       sender: nil, text: reply, outgoing: true), to: chat)
+        }
         if composingNew, smsTarget == target { composeNew(false) }
     }
 
@@ -703,13 +740,22 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
     /// A notification read or dismissed on the phone (or here) stays readable for a day. Calls and progress don't.
     private func remember(_ notification: PhoneNotification) {
         guard notification.live == nil, notification.otpCode == nil, showsNotifications, !isHidden(notification.appPackage) else { return }
+        let chat = appChats[notification].isEmpty ? nil : PhoneNotification(
+            deviceId: notification.deviceId, id: notification.id, appPackage: notification.appPackage, appName: notification.appName,
+            title: notification.title, body: notification.body, iconBase64: nil, hasReply: false, timestamp: notification.timestamp,
+            replay: nil, chatId: notification.chatId, chatTitle: notification.chatTitle
+        )
         saveHistory(PastNotification.adding(PastNotification(
             key: notification.key, appPackage: notification.appPackage, appName: notification.appName,
-            title: notification.title, body: notification.body, date: notification.date.timeIntervalSince1970
+            title: notification.title, body: notification.body, date: notification.date.timeIntervalSince1970, chat: chat
         ), to: history))
     }
 
-    func clearHistory() { saveHistory([]) }
+    func clearHistory() {
+        if archivedChat != nil { unfocus() }
+        appChats = AppChats()
+        saveHistory([])
+    }
 
     /// The summary of the list `id`, while it still holds exactly `keys`.
     func summary(for id: String, keys: [String]) -> NotificationSummary.State? {
@@ -770,7 +816,12 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
     }
 
     /// The Mac app for the notification's phone app, opened (or brought forward) through Droppy.
-    func openMacApp(_ app: URL) {
+    func openMacApp(_ app: URL, for notification: PhoneNotification? = nil) {
+        if let notification, notification.opensChat == true, isConnected {
+            client?.send(["type": "conversation.open", "deviceId": notification.deviceId,
+                          "id": notification.id, "postedAt": notification.timestamp])
+            return
+        }
         if host?.workspace.open(app) == true { host?.feedback.play(.success) }
     }
 
@@ -1561,7 +1612,16 @@ extension GossipDroplet {
             droplet.nowPlaying = ["pixel": NowPlaying(title: "", artist: "", isPlaying: false, positionMs: 0,
                                                       durationMs: 0, packageName: "com.spotify.music", artworkBase64: nil)]
         }
-        if ProcessInfo.processInfo.environment["GOSSIP_SAMPLE_FOCUS"] != nil, !droplet.notifications.isEmpty {
+        if ProcessInfo.processInfo.environment["GOSSIP_SAMPLE_CHAT"] != nil {
+            droplet.notifications[0].messages = [
+                AppMessage(timestamp: now - 240_000, sender: "Ana", text: "¿Ya saliste?", outgoing: false),
+                AppMessage(timestamp: now - 180_000, sender: nil, text: "Sí, voy en camino.", outgoing: true),
+                AppMessage(timestamp: now - 60_000, sender: "Ana", text: "¿Llegas a las 7?", outgoing: false),
+            ]
+            droplet.appChats.receive(droplet.notifications[0])
+            droplet.page = .notifications
+            droplet.focusedKey = droplet.notifications[0].key
+        } else if ProcessInfo.processInfo.environment["GOSSIP_SAMPLE_FOCUS"] != nil, !droplet.notifications.isEmpty {
             // A portrait picture, like a sticker, on the first notification, shown on its own.
             let image = NSImage(size: NSSize(width: 300, height: 380), flipped: false) { rect in
                 NSGradient(starting: .systemPink, ending: .systemIndigo)?.draw(in: rect, angle: 60)

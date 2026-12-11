@@ -12,6 +12,8 @@ System font, 13 pt semibold for a focused sender, 12 pt for row titles, controls
 ## 4. Layout
 Phone is 420 pt solo or 220 pt paired, 176 pt tall. Only a focused notification or conversation can grow. Apply the host insets once. Wrap the header only when the host supplies a wrap. Leave it fixed while the results or conversation scroll vertically. Quick actions scroll horizontally.
 
+Use the scroll-body-shell pattern for app conversations: keep the chat title and reply field fixed, and scroll only the messages to the latest bubble. Use the SMS bubble layout with the sender above incoming group messages. When the notification expires, replace the composer with a read-only status.
+
 ## 5. Components
 The battery opens status. PageSwitch owns inbox counts. Home fits whole 36 pt rows with DroppySpacing.xs gaps: reserve space for calls and offers, then one message before transfers, live updates and music. PhoneSearch stays above results. Use row wash controls and Liquid menus for actions.
 

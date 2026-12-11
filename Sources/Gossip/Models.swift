@@ -112,6 +112,12 @@ struct PhoneNotification: Decodable, Equatable {
     var live: LiveInfo? = nil
     /// The `http(s)` links in its text, the app's own (an email's "view it on GitHub") first.
     var links: [String]? = nil
+    var chatId: String? = nil
+    var chatTitle: String? = nil
+    var messages: [AppMessage]? = nil
+    var opensChat: Bool? = nil
+
+    var isChat: Bool { live == nil && (messages != nil || hasReply) && otpCode == nil }
 
     var key: String { "\(deviceId)|\(id)" }
     var senderKey: String { "\(deviceId)|\(appPackage)|\(title)" }
@@ -213,6 +219,9 @@ struct PastNotification: Codable, Equatable, Identifiable {
     let body: String
     /// Seconds since 1970, when the phone posted it.
     let date: Double
+    // Keep chat routing in memory only, never in preferences alongside the one-day preview.
+    var chat: PhoneNotification? = nil
+    private enum CodingKeys: CodingKey { case key, appPackage, appName, title, body, date }
 
     var id: String { key }
     var headline: String { title.isEmpty ? appName : title }
@@ -368,6 +377,7 @@ enum MacCounterpart {
         "com.Slack": "com.tinyspeck.slackmacgap",
         "com.discord": "com.hnc.Discord",
         "org.telegram.messenger": "ru.keepcoder.Telegram",
+        "org.telegram.messenger.web": "ru.keepcoder.Telegram",
         "com.microsoft.teams": "com.microsoft.teams2",
         "us.zoom.videomeetings": "us.zoom.xos",
         "com.x8bit.bitwarden": "com.bitwarden.desktop",

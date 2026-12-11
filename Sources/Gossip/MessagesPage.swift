@@ -301,7 +301,8 @@ private struct Conversation: View {
                             Message(text: droplet.messagesError ?? "Loading…")
                         }
                         ForEach(droplet.conversation) { message in
-                            Bubble(message: message).id(message.id)
+                            Bubble(text: message.body, outgoing: message.outgoing, failed: message.failed,
+                                   sending: message.sending, unconfirmed: message.unconfirmed).id(message.id)
                         }
                     }
                 }
@@ -330,27 +331,37 @@ private struct Conversation: View {
     }
 }
 
-private struct Bubble: View {
-    let message: ChatMessage
+struct Bubble: View {
+    let text: String
+    let outgoing: Bool
+    var sender: String? = nil
+    var failed = false
+    var sending = false
+    var unconfirmed: Bool? = nil
 
     var body: some View {
         HStack {
-            if message.outgoing { Spacer(minLength: 40) }
-            VStack(alignment: message.outgoing ? .trailing : .leading, spacing: 1) {
-                Text(message.body)
+            if outgoing { Spacer(minLength: 40) }
+            VStack(alignment: outgoing ? .trailing : .leading, spacing: 1) {
+                if let sender, !outgoing {
+                    Text(sender)
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(AdaptiveColors.notchSurfaceSecondaryText)
+                }
+                Text(text)
                     .font(.system(size: 12))
                     .foregroundStyle(AdaptiveColors.notchSurfacePrimaryText)
                     .padding(.horizontal, DroppySpacing.sm)
                     .padding(.vertical, DroppySpacing.xs)
-                    .background(message.outgoing ? Color.accentColor.opacity(0.55) : AdaptiveColors.notchSurfaceCardFill,
+                    .background(outgoing ? Color.accentColor.opacity(0.55) : AdaptiveColors.notchSurfaceCardFill,
                                 in: RoundedRectangle(cornerRadius: DroppyRadius.ml, style: .continuous))
-                if message.failed || message.sending {
-                    Text(message.failed ? (message.unconfirmed == false ? "Not sent" : "Send not confirmed") : "Sending…")
+                if failed || sending {
+                    Text(failed ? (unconfirmed == false ? "Not sent" : "Send not confirmed") : "Sending…")
                         .font(.system(size: 10))
-                        .foregroundStyle(message.failed ? Color.red : AdaptiveColors.notchSurfaceTertiaryText)
+                        .foregroundStyle(failed ? Color.red : AdaptiveColors.notchSurfaceTertiaryText)
                 }
             }
-            if !message.outgoing { Spacer(minLength: 40) }
+            if !outgoing { Spacer(minLength: 40) }
         }
     }
 }

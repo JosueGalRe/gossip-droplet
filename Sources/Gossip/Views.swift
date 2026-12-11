@@ -92,12 +92,13 @@ struct QuickActions: View {
             }
             if let app = MacCounterpart.app(package: notification.appPackage, name: notification.appName) {
                 // The app's own icon, so it reads at a glance and keeps the row narrow.
-                Button { droplet.openMacApp(app) } label: {
+                let label = notification.opensChat == true ? "Open chat in \(notification.appName)" : "Open \(app.deletingPathExtension().lastPathComponent) on this Mac"
+                Button { droplet.openMacApp(app, for: notification) } label: {
                     Image(nsImage: NSWorkspace.shared.icon(forFile: app.path)).resizable().frame(width: 16, height: 16)
                 }
                 .buttonStyle(DroppyWashCircleButtonStyle(diameter: DroppyWashSize.row))
-                .help("Open \(app.deletingPathExtension().lastPathComponent) on this Mac")
-                .accessibilityLabel("Open \(app.deletingPathExtension().lastPathComponent) on this Mac")
+                .help(label)
+                .accessibilityLabel(label)
             }
             ForEach((notification.smartReplies ?? []).prefix(limit), id: \.self) { reply in
                 Button(reply) { droplet.quickReply(reply, to: notification) }
@@ -565,7 +566,16 @@ private struct NotificationList: View {
                                 SummaryText(text: text)
                             }
                             ForEach(history) { past in
-                                PastNotificationRow(droplet: droplet, past: past, now: timeline.date)
+                                if let chat = past.chat, !droplet.appChats[chat].isEmpty {
+                                    Button { droplet.openEarlier(chat) } label: {
+                                        PastNotificationRow(droplet: droplet, past: past, now: timeline.date)
+                                            .contentShape(Rectangle())
+                                    }
+                                    .buttonStyle(.plain)
+                                    .help("Read conversation")
+                                } else {
+                                    PastNotificationRow(droplet: droplet, past: past, now: timeline.date)
+                                }
                             }
                         }
                     }

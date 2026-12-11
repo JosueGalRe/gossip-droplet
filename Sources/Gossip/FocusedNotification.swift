@@ -41,15 +41,24 @@ struct FocusedNotification: View {
     }
 
     var body: some View {
+        let lines = droplet.appChats[notification]
+        let archived = droplet.archivedChat != nil
         VStack(alignment: .leading, spacing: DroppySpacing.sm) {
             HStack(spacing: DroppySpacing.xsm) {
                 Button { droplet.unfocus() } label: { Image(systemName: "chevron.left") }
                     .help("All notifications")
                     .accessibilityLabel("All notifications")
                 AppIcon(image: droplet.icon(for: notification), size: 14)
-                Text(notification.appName)
+                Text(lines.isEmpty ? notification.appName : notification.chatTitle ?? notification.headline)
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(AdaptiveColors.notchSurfaceSecondaryText)
+                    .lineLimit(1)
+                if !lines.isEmpty {
+                    Text(notification.appName)
+                        .font(.system(size: 11))
+                        .foregroundStyle(AdaptiveColors.notchSurfaceSecondaryText)
+                        .lineLimit(1)
+                }
                 Text("· \(RelativeTime.short(notification.date))")
                     .font(.system(size: 11))
                     .monospacedDigit()
@@ -57,39 +66,43 @@ struct FocusedNotification: View {
                 Spacer(minLength: 0)
                 if droplet.canOpenOnMac(notification.appPackage) {
                     Button { droplet.openOnMac(notification.appPackage) } label: { Image(systemName: "macwindow") }
-                        .help("Open \(notification.appName) on the Mac")
-                        .accessibilityLabel("Open \(notification.appName) on the Mac")
+                        .help("Mirror \(notification.appName) from the phone")
+                        .accessibilityLabel("Mirror \(notification.appName) from the phone")
                 }
-                NotificationOptions(droplet: droplet, notification: notification)
-                Button { droplet.dismiss(notification) } label: { Image(systemName: "xmark") }
-                    .help("Dismiss on phone")
-                    .accessibilityLabel("Dismiss on phone")
+                if !archived {
+                    NotificationOptions(droplet: droplet, notification: notification)
+                    Button { droplet.dismiss(notification) } label: { Image(systemName: "xmark") }
+                        .help("Dismiss on phone")
+                        .accessibilityLabel("Dismiss on phone")
+                }
             }
             .buttonStyle(DroppyWashCircleButtonStyle(diameter: DroppyWashSize.row))
             .frame(height: DroppyWashSize.row)
 
-            ScrollView(.vertical, showsIndicators: false) {
-                VStack(alignment: .leading, spacing: DroppySpacing.sm) {
-                    HStack(alignment: .top, spacing: DroppySpacing.sm) {
-                        SenderAvatar(droplet: droplet, notification: notification, size: 32)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(notification.headline)
-                                .font(.system(size: 13, weight: .semibold))
-                                .foregroundStyle(AdaptiveColors.notchSurfacePrimaryText)
-                            Text(notification.body)
-                                .font(.system(size: 12))
-                                .foregroundStyle(AdaptiveColors.notchSurfaceSecondaryText)
-                                .fixedSize(horizontal: false, vertical: true)
-                                .textSelection(.enabled)
+            ScrollViewReader { proxy in
+                ScrollView(.vertical, showsIndicators: false) {
+                    VStack(alignment: .leading, spacing: DroppySpacing.xs) {
+                        if lines.isEmpty {
+                            sender
+                        } else {
+                            ForEach(lines, id: \.self) { line in
+                                Bubble(text: line.text, outgoing: line.outgoing,
+                                       sender: line.sender == notification.headline ? nil : line.sender)
+                                    .textSelection(.enabled)
+                            }
                         }
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                        if let picture = droplet.picture(for: notification) {
+                            Image(nsImage: picture).resizable().aspectRatio(contentMode: .fit)
+                                .frame(maxWidth: Self.contentWidth - 40, maxHeight: Self.pictureHeight(picture), alignment: .leading)
+                                .clipShape(RoundedRectangle(cornerRadius: DroppyRadius.small, style: .continuous))
+                                .padding(.leading, 40)
+                                .padding(.top, DroppySpacing.xs)
+                        }
                     }
-                    if let picture = droplet.picture(for: notification) {
-                        Image(nsImage: picture).resizable().aspectRatio(contentMode: .fit)
-                            .frame(maxWidth: Self.contentWidth - 40, maxHeight: Self.pictureHeight(picture), alignment: .leading)
-                            .clipShape(RoundedRectangle(cornerRadius: DroppyRadius.small, style: .continuous))
-                            .padding(.leading, 40)
-                    }
+                    .id("content")
+                }
+                .onChange(of: lines.last, initial: true) { _, last in
+                    if last != nil { proxy.scrollTo("content", anchor: .bottom) }
                 }
             }
 
@@ -97,29 +110,53 @@ struct FocusedNotification: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     QuickActions(droplet: droplet, notification: notification, limit: 8)
                 }
-                .padding(.leading, 40)
+                .padding(.leading, lines.isEmpty ? 40 : 0)
             }
 
             if notification.hasReply {
-                HStack(spacing: DroppySpacing.sm) {
-                    TextField("Reply to \(notification.headline)", text: $droplet.replyText)
-                        .textFieldStyle(.plain)
-                        .font(.system(size: 13))
-                        .foregroundStyle(AdaptiveColors.notchSurfacePrimaryText)
-                        .focused($replyFocused)
-                        .disabled(droplet.replyStatus == .sending)
-                        .onSubmit { droplet.sendReply() }
-                        .onExitCommand { droplet.unfocus() }
-                    Button(droplet.replyStatus.rawValue) { droplet.sendReply() }
-                        .buttonStyle(DroppyWashPillButtonStyle(height: DroppyWashSize.row, tone: .accent(AdaptiveColors.selectionBlueAuto)))
-                        .disabled(droplet.replyStatus == .sending || droplet.replyText.trimmingCharacters(in: .whitespaces).isEmpty)
-                }
-                .padding(.horizontal, DroppySpacing.smd)
-                .frame(height: 28)
-                .background(AdaptiveColors.notchSurfaceCardFill, in: Capsule())
-                .padding(.leading, 40)
+                composer.padding(.leading, lines.isEmpty ? 40 : 0)
+            } else if !lines.isEmpty {
+                Text(archived ? "Notification closed on phone" : "This app didn’t offer a reply")
+                    .font(.system(size: 11))
+                    .foregroundStyle(AdaptiveColors.notchSurfaceSecondaryText)
             }
         }
         .onAppear { replyFocused = notification.hasReply }
+    }
+
+    private var sender: some View {
+        HStack(alignment: .top, spacing: DroppySpacing.sm) {
+            SenderAvatar(droplet: droplet, notification: notification, size: 32)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(notification.headline)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(AdaptiveColors.notchSurfacePrimaryText)
+                Text(notification.body)
+                    .font(.system(size: 12))
+                    .foregroundStyle(AdaptiveColors.notchSurfaceSecondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .textSelection(.enabled)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private var composer: some View {
+        HStack(spacing: DroppySpacing.sm) {
+            TextField("Reply to \(notification.chatTitle ?? notification.headline)", text: $droplet.replyText)
+                .textFieldStyle(.plain)
+                .font(.system(size: 13))
+                .foregroundStyle(AdaptiveColors.notchSurfacePrimaryText)
+                .focused($replyFocused)
+                .disabled(droplet.replyStatus == .sending)
+                .onSubmit { droplet.sendReply() }
+                .onExitCommand { droplet.unfocus() }
+            Button(droplet.replyStatus.rawValue) { droplet.sendReply() }
+                .buttonStyle(DroppyWashPillButtonStyle(height: DroppyWashSize.row, tone: .accent(AdaptiveColors.selectionBlueAuto)))
+                .disabled(droplet.replyStatus == .sending || droplet.replyText.trimmingCharacters(in: .whitespaces).isEmpty)
+        }
+        .padding(.horizontal, DroppySpacing.smd)
+        .frame(height: 28)
+        .background(AdaptiveColors.notchSurfaceCardFill, in: Capsule())
     }
 }
