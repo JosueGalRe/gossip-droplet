@@ -219,6 +219,7 @@ struct PhoneWidget: View {
         .allowsHitTesting(!context.isShelfTransitioning)
         // The options disc is the shelf's wash only inside a widget's layout, which not every host hands this mount.
         .environment(\.dropletWidgetLayout, context.layout)
+        .onChange(of: context.isPaired) { _, paired in droplet.pairedChanged(paired) }
     }
 
     /// Beside the camera when Droppy wraps the widget around it (the camera island: beside a notch the bands are too

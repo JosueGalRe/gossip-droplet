@@ -6,6 +6,7 @@
 - Added Command Center tiles: the phone's battery, which opens the phone's menu, and switches for ringing, Do Not Disturb and the hotspot.
 - Added Send to phone to the file tray's quick actions, with the real progress; a web link opens on the phone.
 - Drew the phone's live notification as a ring the size of Droppy's own when it shares the notch with another activity.
+- Fixed a notification or conversation opened from the Home row going back to it, cut off at the sides, on Droppy 17's nightly.
 - Requires a Droppy with DroppyKit 1.35.
 
 ## [1.4.0] - 2026-12-04

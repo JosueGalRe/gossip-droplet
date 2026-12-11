@@ -50,6 +50,9 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
         return (max(1, rows(fitting: height - 18)), true)
     }
     static let conversationHeight: CGFloat = 280
+    private var openedAloneAt: Date?
+    private var isPaired = false
+    private var heightNudge: CGFloat = 0
 
     var contentHeight: CGFloat {
         if page == .notifications, let focused = focusedNotification {
@@ -406,7 +409,29 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
     /// Opens the shelf on one page of the widget, alone, so it shows its full composition.
     func reveal(_ page: Page) {
         select(page)
+        openAlone()
+    }
+
+    private func openAlone() {
+        openedAloneAt = .now
         host?.shelf.open(revealing: Self.widgetID)
+    }
+
+    /// Droppy 17's nightly draws the Home row again a moment after a widget opens alone from it, at the lone widget's
+    /// width, until a declared height changes.
+    /// shortcut: a point of height, up or down, brings the lone widget back (Droppy misses some, so it tries again);
+    /// delete it once Droppy keeps it.
+    func pairedChanged(_ paired: Bool) {
+        isPaired = paired
+        guard paired, let openedAloneAt, Date.now.timeIntervalSince(openedAloneAt) < 1 else { return }
+        self.openedAloneAt = nil
+        Task {
+            for _ in 0..<6 where isPaired {
+                heightNudge = 1 - heightNudge
+                host?.shelf.invalidateLayout(for: Self.widgetID)
+                try? await Task.sleep(for: .milliseconds(120))
+            }
+        }
     }
 
     /// The full widget with this notification on its own (from the list, the narrow card, home or the notch).
@@ -415,7 +440,7 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
         select(.notifications)
         focusedKey = notification.key
         host?.shelf.invalidateLayout(for: Self.widgetID)
-        host?.shelf.open(revealing: Self.widgetID)
+        openAlone()
         if notification.hasReply { host?.shelf.requestKeyboardFocus() }
     }
 
@@ -1385,7 +1410,7 @@ extension GossipDroplet: ShelfWidgetProviding {
                 // Alone, the header rises beside the camera where its controls fit (the camera island's pill; a
                 // notch is too wide for them, so the header stays under it there).
                 layoutTraits: ShelfWidgetLayoutTraits(
-                    preferredSoloWidth: 420, preferredPairedWidth: 220, contentHeight: .fixed(contentHeight),
+                    preferredSoloWidth: 420, preferredPairedWidth: 220, contentHeight: .fixed(contentHeight + heightNudge),
                     notchWrap: ShelfWidgetNotchWrapTraits(headerHeight: DroppyWidgetMetrics.single.headerHeight,
                                                           besideExtent: PhoneWidget.controlsWidth)
                 ),
