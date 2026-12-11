@@ -1,5 +1,23 @@
 # Changelog
 
+## [1.8.0] - 2026-12-11
+
+- Kept drafts per conversation and notification in memory. Added sending, retry and unconfirmed states backed by Gossip's phone acknowledgements.
+- Added clipboard search, pinning and deletion, recent transfers and retries for unsuccessful outgoing files.
+- Added shortcuts for notifications and the clipboard, and favorite phone apps to the options menu.
+
+## [1.7.0] - 2026-12-11
+
+- Added private previews with a manual switch and automatic detection of supported screen sharing indicators.
+- Added app and sender priorities, a single Announce / Show only / Hidden menu, burst counts and optional quiet alerts for apps running on the Mac.
+- Made current and earlier notifications searchable and excluded recognized login codes from notification history.
+
+## [1.6.0] - 2026-12-11
+
+- Moved battery and inbox counts to the header and fitted calls, files, messages, live updates and music into whole rows at 176 points.
+- Gave notification text the card's width, moved actions below it and separated closing on Mac from dismissing on the phone.
+- Added a shortcut to open Gossip while reconnecting and rejected oversized drops instead of silently skipping files.
+
 ## [1.5.0] - 2026-12-11
 
 - Added the phone to Thunderstorm: its contacts to text, call or copy, its apps to open on this Mac, and commands that ring it, copy its latest login code, show its messages or files and mirror its screen.

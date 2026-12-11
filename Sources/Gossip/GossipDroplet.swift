@@ -61,9 +61,40 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
         return page == .messages && (openThreadID != nil || composingNew) ? Self.conversationHeight : Self.pageHeight
     }
 
-    var homeShowsLive: Bool { !liveNotifications.isEmpty }
-    var homeShowsMedia: Bool { currentMedia != nil }
     @Published private(set) var isConnected = false
+    @Published private(set) var bridgeVersion = 1
+    @Published private(set) var sharing = false
+    var autoPrivacy: Bool { host?.preferences.value(forKey: "autoPrivacy", default: true) ?? true }
+    var manualPrivacy: Bool { host?.preferences.value(forKey: "manualPrivacy", default: false) ?? false }
+    var privatePreviews: Bool { manualPrivacy || (autoPrivacy && sharing) }
+
+    func setPrivacy(manual: Bool? = nil, automatic: Bool? = nil) {
+        let wasPrivate = privatePreviews
+        if let manual { setPreference(manual, forKey: "manualPrivacy") }
+        if let automatic {
+            if automatic, !autoPrivacy, bridgeVersion >= 2, !isSample { sharing = true }
+            setPreference(automatic, forKey: "autoPrivacy")
+            client?.send(["type": "privacy.observe", "enabled": automatic])
+        }
+        if wasPrivate != privatePreviews { privacyChanged() }
+    }
+
+    private func privacyChanged() {
+        if privatePreviews {
+            closeHUD()
+            host?.notifications.withdrawAll()
+            closePrivateDetail()
+        }
+        if let key = callHUDKey, let current = notifications.first(where: { $0.key == key }) { announceCall(current) }
+        publishActivity()
+    }
+
+    func closePrivateDetail() {
+        guard privatePreviews else { return }
+        if focusedKey != nil { unfocus() }
+        if openThreadID != nil { openThread(nil) }
+        if composingNew { composeNew(false) }
+    }
     @Published private(set) var devices: [GossipDevice] = []
     @Published private(set) var ringing: Set<String> = []
     /// Newest first.
@@ -72,7 +103,14 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
     @Published private(set) var summaries: [String: NotificationSummary.State] = [:]
     private var summaryTasks: [String: Task<Void, Never>] = [:]
     @Published private(set) var nowPlaying: [String: NowPlaying] = [:]
-    @Published var replyText = ""
+    @Published private var drafts = Drafts()
+    private var sendTimeouts: [String: Task<Void, Never>] = [:]
+    var replyText: String {
+        get { drafts[focusedNotification?.replyTarget] }
+        set { drafts[focusedNotification?.replyTarget] = newValue }
+    }
+    var replyStatus: Drafts.Status { drafts.status(focusedNotification?.replyTarget) }
+    func sending(_ notification: PhoneNotification) -> Bool { drafts.status(notification.replyTarget) == .sending }
     /// The notification shown on its own, in place of the list: all of it, its picture, its buttons, a reply field.
     @Published private(set) var focusedKey: String?
 
@@ -85,7 +123,15 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
     @Published private(set) var conversation: [ChatMessage] = []
     @Published private(set) var messagesError: String?
     @Published private(set) var messagesLoading = false
-    @Published var composeText = ""
+    private var smsTarget: Drafts.Target? {
+        if composingNew { return recipient.map { .sms(device: $0.phoneId, address: $0.number) } }
+        return openThread.map { .sms(device: $0.phoneId, address: $0.address) }
+    }
+    var composeText: String {
+        get { drafts[smsTarget] }
+        set { drafts[smsTarget] = newValue }
+    }
+    var smsStatus: Drafts.Status { drafts.status(smsTarget) }
     /// A new text to someone, in place of the list: who it goes to (searched as typed), then the message.
     @Published private(set) var composingNew = false
     @Published var recipientQuery = ""
@@ -102,6 +148,8 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
     @Published private(set) var clipboardHistory: [ClipboardEntry] = []
     /// Files on their way to or from the phone, newest first.
     @Published private(set) var transfers: [FileTransfer] = []
+    @Published private(set) var transferHistory: [FileTransfer] = []
+    private var expireTransfers: Task<Void, Never>?
     private var bannerEvents: AnyCancellable?
     /// Files the phone offers that are not answered yet, oldest first.
     @Published private(set) var fileOffers: [FileOffer] = []
@@ -137,9 +185,13 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
         self.host = host
         if !isSample { page = host.preferences.value(forKey: "page", default: Page.home) }
         let cutoff = Date().timeIntervalSince1970 - PastNotification.maxAge
-        history = (host.preferences.value(forKey: "history", as: [PastNotification].self) ?? []).filter { $0.date >= cutoff }
+        let saved = host.preferences.value(forKey: "history", as: [PastNotification].self) ?? []
+        history = saved.filter { $0.date >= cutoff && OTPCode.find(in: "\($0.title) \($0.body)") == nil }
+        if saved.count != history.count { host.preferences.setValue(history, forKey: "history") }
         registerShortcuts()
         guard !isSample else {
+            bridgeVersion = 2
+            sharing = ProcessInfo.processInfo.environment["GOSSIP_SAMPLE_PRIVATE"] != nil
             // So the harness's surfaces have something to draw.
             setMuted("com.zhiliaoapp.musically", true)
             setMuted("com.pizzahut.sv", true)
@@ -148,7 +200,7 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
             publishLockScreen()
             if let first = notifications.first {
                 announce(first)
-                if ProcessInfo.processInfo.environment["GOSSIP_SAMPLE_HUD_OPEN"] != nil { toggleHUDExpanded() }
+                if !privatePreviews, ProcessInfo.processInfo.environment["GOSSIP_SAMPLE_HUD_OPEN"] != nil { toggleHUDExpanded() }
             }
             return
         }
@@ -163,6 +215,11 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
     }
 
     public func deactivate() {
+        expireTransfers?.cancel()
+        expireTransfers = nil
+        sendTimeouts.values.forEach { $0.cancel() }
+        sendTimeouts = [:]
+        drafts = Drafts()
         summaryTasks.values.forEach { $0.cancel() }
         summaryTasks = [:]
         bannerEvents = nil
@@ -182,10 +239,16 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
     private func connectionChanged(_ connected: Bool) {
         isConnected = connected
         if connected {
+            client?.send(["type": "privacy.observe", "enabled": autoPrivacy])
             if messagesViewers > 0 { client?.send(["type": "messages.open"]) }
+            if let openThreadID { client?.send(["type": "messages.thread", "threadId": openThreadID]) }
             return
         }
         appsRequested = false
+        bridgeVersion = 1
+        closeHUD()
+        host?.hud.dismiss(id: Self.callHUDID)
+        callHUDKey = nil
         hotspotRequested = nil
         // An unanswered offer is declined on its own; the rows go with the connection.
         for offer in fileOffers { host?.notifications.withdraw(id: Self.offerBannerPrefix + offer.transferId) }
@@ -195,6 +258,10 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
         devices = []
         ringing = []
         notifications = []
+        threads = []
+        conversation = []
+        phoneApps = nil
+        phoneAppsError = nil
         nowPlaying = [:]
         images = [:]
         artwork = [:]
@@ -211,6 +278,8 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
     private struct State: Decodable {
         let devices: [GossipDevice]
         let ringing: [String]?
+        let bridgeVersion: Int?
+        let sharing: Bool?
     }
     private struct ClipboardCopy: Decodable {
         let deviceId: String
@@ -222,6 +291,11 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
         let entries: [ClipboardEntry]
     }
     private struct BridgeError: Decodable { let message: String }
+    private struct SendResult: Decodable {
+        let requestId: String
+        let deviceId: String
+        let ok: Bool?
+    }
     private struct HotspotResult: Decodable { let ok: Bool }
     private struct Removed: Decodable {
         let deviceId: String
@@ -257,6 +331,10 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
             guard let state = try? decoder.decode(State.self, from: line) else { return }
             devices = state.devices
             ringing = Set(state.ringing ?? [])
+            bridgeVersion = state.bridgeVersion ?? 1
+            let wasPrivate = privatePreviews
+            sharing = state.sharing ?? false
+            if privatePreviews != wasPrivate { privacyChanged() }
             // The phone's apps once per connection, for "Open on Mac" and the app menu; Gossip has them cached.
             if !appsRequested, let phone {
                 appsRequested = true
@@ -320,6 +398,11 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
             }
             publishActivity()
             publishMediaPlayer()
+        case "send.result":
+            guard let result = try? decoder.decode(SendResult.self, from: line) else { return }
+            finishSend(result.requestId, device: result.deviceId, ok: result.ok)
+        case "clipboard.copied":
+            host?.feedback.play(.success)
         case "messages.threads":
             if let list = try? decoder.decode(Threads.self, from: line) { threads = list.threads }
         case "apps":
@@ -336,7 +419,7 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
         case "clipboard":
             guard alertsClipboard, let copy = try? decoder.decode(ClipboardCopy.self, from: line) else { return }
             let name = devices.first { $0.id == copy.deviceId }?.name ?? "phone"
-            postBanner("gossip.clipboard", title: "Copied from \(name)", body: copy.text ?? (copy.image != nil ? "An image" : nil),
+            postBanner("gossip.clipboard", title: "Copied from \(name)", body: privatePreviews ? nil : copy.text ?? (copy.image != nil ? "An image" : nil),
                        symbol: "doc.on.clipboard")
         case "clipboard.history":
             guard let history = try? decoder.decode(ClipboardHistory.self, from: line) else { return }
@@ -345,7 +428,7 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
         case "error":
             guard let error = try? decoder.decode(BridgeError.self, from: line) else { return }
             host?.feedback.play(.failure)
-            postBanner("gossip.error", title: "Gossip", body: error.message, symbol: "exclamationmark.triangle")
+            postBanner("gossip.error", title: "Gossip", body: privatePreviews ? "Action failed" : error.message, symbol: "exclamationmark.triangle")
         case "hotspot.result":
             guard let result = try? decoder.decode(HotspotResult.self, from: line) else { return }
             hotspotRequested = nil
@@ -369,7 +452,7 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
             let size = ByteCountFormatter.string(fromByteCount: offer.size, countStyle: .file)
             host?.notifications.post(DropletNotification(
                 id: Self.offerBannerPrefix + offer.transferId, title: "\(phoneName(offer.deviceId)) wants to send a file",
-                body: "\(offer.name), \(size)", systemImage: "arrow.down.doc",
+                body: privatePreviews ? size : "\(offer.name), \(size)", systemImage: "arrow.down.doc",
                 actions: [DropletNotificationAction(id: "accept", title: "Accept"),
                           DropletNotificationAction(id: "decline", title: "Decline")]))
         case "file.transfer":
@@ -377,8 +460,12 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
             transfer.updated = Date()
             if transfer.state != "offered" { fileOffers.removeAll { $0.id == transfer.id } }
             let now = Date()
+            if transfer.isFinished {
+                transferHistory = [transfer] + transferHistory.filter { $0.id != transfer.id }.prefix(19)
+            }
             transfers = ([transfer] + transfers.filter { $0.id != transfer.id }).filter { Self.keepTransfer($0, now: now) }
-            if transfer.isFinished, transfer.state != "done" || !transfer.outgoing {
+            if transfer.isFinished {
+                scheduleTransferExpiry()
                 host?.notifications.withdraw(id: Self.offerBannerPrefix + transfer.transferId)
             }
             if transfer.state == "done" { host?.feedback.play(.success) }
@@ -396,8 +483,11 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
 
     // MARK: Pages
 
+    func focusSearch() { host?.shelf.requestKeyboardFocus() }
+
     func select(_ page: Page) {
         guard page != self.page else { return }
+        if self.page == .messages { closePrivateDetail() }
         if focusedKey != nil { unfocus() }
         let height = contentHeight
         self.page = page
@@ -436,18 +526,16 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
 
     /// The full widget with this notification on its own (from the list, the narrow card, home or the notch).
     func open(_ notification: PhoneNotification) {
-        replyText = ""
         select(.notifications)
         focusedKey = notification.key
         host?.shelf.invalidateLayout(for: Self.widgetID)
         openAlone()
-        if notification.hasReply { host?.shelf.requestKeyboardFocus() }
+        if focusedNotification?.hasReply == true { host?.shelf.requestKeyboardFocus() }
     }
 
     /// Back to the list, at the page's usual height.
     func unfocus() {
         focusedKey = nil
-        replyText = ""
         host?.shelf.invalidateLayout(for: Self.widgetID)
     }
 
@@ -479,6 +567,14 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
         host?.shelf.close()
     }
 
+    func launchGossip() {
+        if let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "dev.vmd1.gossip.Gossip") {
+            openMacApp(app)
+        } else {
+            postBanner("gossip.missing", title: "Gossip isn't installed", body: "Install Gossip on this Mac first.", symbol: "iphone")
+        }
+    }
+
     // MARK: Notifications
 
     /// What the widget lists: every notification of an app the user shows, the live ones apart.
@@ -488,15 +584,27 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
         return notifications.filter { !hidden.contains($0.appPackage) }
     }
 
+    var previews: [PhoneNotification] {
+        let visible = visibleNotifications
+        let favorites = favoriteApps
+        let priority = favoriteSenders
+        let ordered = favorites.isEmpty && priority.isEmpty ? visible : visible.sorted {
+            let a = priority.contains($0.senderKey) ? 2 : favorites.contains($0.appPackage) ? 1 : 0
+            let b = priority.contains($1.senderKey) ? 2 : favorites.contains($1.appPackage) ? 1 : 0
+            return a > b
+        }
+        return privatePreviews ? ordered.map(\.privatePreview) : ordered
+    }
+
     var liveNotifications: [PhoneNotification] {
-        visibleNotifications.filter { $0.live != nil }.sorted { ($0.live?.isCall == true ? 0 : 1) < ($1.live?.isCall == true ? 0 : 1) }
+        previews.filter { $0.live != nil }.sorted { ($0.live?.isCall == true ? 0 : 1) < ($1.live?.isCall == true ? 0 : 1) }
     }
 
     /// Grouped by app, the app with the newest notification first.
-    var notificationGroups: [NotificationGroup] {
+    func notificationGroups(matching query: String = "") -> [NotificationGroup] {
         var order: [String] = []
         var byApp: [String: [PhoneNotification]] = [:]
-        for notification in visibleNotifications where notification.live == nil {
+        for notification in previews where notification.live == nil && notification.matches(query) {
             if byApp[notification.appPackage] == nil { order.append(notification.appPackage) }
             byApp[notification.appPackage, default: []].append(notification)
         }
@@ -514,38 +622,87 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
         open(notification)
     }
 
-    /// Sends what is in the focused notification's reply field, then goes back to the list.
     func sendReply() {
-        let text = replyText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty, let notification = focusedNotification else { return }
-        client?.send(["type": "reply", "deviceId": notification.deviceId, "id": notification.id, "text": text])
+        if let target = focusedNotification?.replyTarget { sendDraft(target) }
+    }
+
+    private func sendDraft(_ target: Drafts.Target, confirmed: Bool = false) {
+        let text = drafts[target].trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty, drafts.status(target) != .sending else { return }
+        guard isConnected, devices.contains(where: { $0.id == target.device && $0.online }) else {
+            postBanner("gossip.send", title: "Phone offline", body: "Your draft is still here.", symbol: "iphone.slash")
+            return
+        }
+        if drafts.status(target) == .unknown, !confirmed {
+            Task { [weak self] in
+                guard await DropletConfirmationDialog.confirm(title: "Send again?", message: "The phone didn't confirm. Check it first to avoid sending twice.",
+                                                              confirmTitle: "Send again", symbol: "message"),
+                      let self, self.drafts.status(target) == .unknown,
+                      self.drafts[target].trimmingCharacters(in: .whitespacesAndNewlines) == text else { return }
+                self.sendDraft(target, confirmed: true)
+            }
+            return
+        }
+        var command: [String: Any]
+        let limit: Int
+        switch target {
+        case .reply(let device, let id, _):
+            limit = 4000
+            command = ["type": "reply", "deviceId": device, "id": id, "text": text]
+        case .sms(let device, let address):
+            limit = 1600
+            command = ["type": "messages.send", "phoneId": device, "address": address, "body": text]
+        }
+        guard text.utf16.count <= limit else {
+            postBanner("gossip.send", title: "Message too long", body: "Use up to \(limit) characters.", symbol: "message")
+            return
+        }
+        guard let request = drafts.begin(target) else { return }
+        command["requestId"] = request
+        client?.send(command)
+        sendTimeouts[request] = Task { [weak self] in
+            do { try await Task.sleep(for: .seconds(30)) } catch { return }
+            self?.finishSend(request, device: target.device, ok: nil)
+        }
+    }
+
+    private func finishSend(_ request: String, device: String, ok: Bool?) {
+        guard let target = drafts.complete(request, device: device, ok: ok) else { return }
+        sendTimeouts.removeValue(forKey: request)?.cancel()
+        guard ok == true else {
+            host?.feedback.play(.failure)
+            postBanner("gossip.send", title: ok == nil ? "Send not confirmed" : "Message not sent",
+                       body: ok == nil ? "Check your phone before sending again." : "Open the draft to retry.", symbol: "message")
+            return
+        }
         host?.feedback.play(.success)
-        unfocus()
+        if focusedNotification?.replyTarget == target { unfocus() }
+        if composingNew, smsTarget == target { composeNew(false) }
     }
 
     func revealNotifications() {
         closeHUD()
+        if focusedKey != nil { unfocus() }
         reveal(.notifications)
     }
 
     /// Hides it on the phone for a while; Android shows it again afterwards, and it comes back here and in the notch.
     func snooze(_ notification: PhoneNotification, minutes: Int) {
         client?.send(["type": "snooze", "deviceId": notification.deviceId, "id": notification.id, "minutes": minutes])
-        host?.feedback.play(.success)
         if focusedKey == notification.key { unfocus() }
         if hudNotification?.key == notification.key { closeHUD() }
     }
 
     /// The history the page lists: the apps the user shows.
     var visibleHistory: [PastNotification] {
-        guard showsNotifications else { return [] }
+        guard showsNotifications, !privatePreviews else { return [] }
         let hidden = hiddenApps
         return history.filter { !hidden.contains($0.appPackage) }
     }
 
     /// A notification read or dismissed on the phone (or here) stays readable for a day. Calls and progress don't.
     private func remember(_ notification: PhoneNotification) {
-        guard notification.live == nil, showsNotifications, !isHidden(notification.appPackage) else { return }
+        guard notification.live == nil, notification.otpCode == nil, showsNotifications, !isHidden(notification.appPackage) else { return }
         saveHistory(PastNotification.adding(PastNotification(
             key: notification.key, appPackage: notification.appPackage, appName: notification.appName,
             title: notification.title, body: notification.body, date: notification.date.timeIntervalSince1970
@@ -578,8 +735,14 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
     }
 
     func icon(for notification: PhoneNotification) -> NSImage? { image(notification, "icon", notification.iconBase64) }
-    func avatar(for notification: PhoneNotification) -> NSImage? { image(notification, "avatar", notification.avatarBase64) }
-    func picture(for notification: PhoneNotification) -> NSImage? { image(notification, "picture", notification.pictureBase64) }
+    func avatar(for notification: PhoneNotification) -> NSImage? {
+        guard notification.avatarBase64 != nil else { return nil }
+        return image(notification, "avatar", notification.avatarBase64)
+    }
+    func picture(for notification: PhoneNotification) -> NSImage? {
+        guard notification.pictureBase64 != nil else { return nil }
+        return image(notification, "picture", notification.pictureBase64)
+    }
 
     private func image(_ notification: PhoneNotification, _ kind: String, _ base64: String?) -> NSImage? {
         if let cached = images[notification.key]?[kind] { return cached }
@@ -590,19 +753,22 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
 
     func perform(_ action: NotificationAction, on notification: PhoneNotification) {
         client?.send(["type": "action", "deviceId": notification.deviceId, "id": notification.id, "index": action.index])
-        host?.feedback.play(.success)
         if hudNotification?.key == notification.key { closeHUD() }
     }
 
     /// Sends a suggested reply as it is.
     func quickReply(_ text: String, to notification: PhoneNotification) {
-        client?.send(["type": "reply", "deviceId": notification.deviceId, "id": notification.id, "text": text])
-        host?.feedback.play(.success)
+        let target = notification.replyTarget
+        guard drafts[target].isEmpty else {
+            closeHUD()
+            open(notification)
+            return
+        }
+        drafts[target] = text
+        sendDraft(target)
         if hudNotification?.key == notification.key { closeHUD() }
     }
 
-    @discardableResult
-    /// A notification's link, in the Mac's browser; only ever on a click.
     /// The Mac app for the notification's phone app, opened (or brought forward) through Droppy.
     func openMacApp(_ app: URL) {
         if host?.workspace.open(app) == true { host?.feedback.play(.success) }
@@ -612,6 +778,7 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
         host?.workspace.open(url)
     }
 
+    @discardableResult
     func copyCode(_ code: String) -> Bool {
         guard host?.workspace.copyToPasteboard(code) == true else { return false }
         host?.feedback.play(.success)
@@ -633,13 +800,22 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
             return
         }
         guard copyCode(latest.code) else { return }
-        postBanner("gossip.code", title: "Copied \(latest.code)", body: "From \(latest.notification.appName)", symbol: "number")
+        postBanner("gossip.code", title: "Login code copied", body: "From \(latest.notification.appName)", symbol: "number")
     }
 
     /// Gossip copies the whole text (the row has only its first 500 characters) and moves it to the top.
     func copy(_ entry: ClipboardEntry) {
         client?.send(["type": "clipboard.copy", "id": entry.id])
-        host?.feedback.play(.success)
+    }
+
+    func pin(_ entry: ClipboardEntry) {
+        client?.send(["type": "clipboard.pin", "id": entry.id, "pinned": !entry.pinned])
+    }
+
+    func remove(_ entry: ClipboardEntry) async {
+        guard await DropletConfirmationDialog.confirm(title: "Delete clipboard entry?", message: "This removes the copy from Gossip on this Mac.",
+                                                      confirmTitle: "Delete", symbol: "trash", isDestructive: true) else { return }
+        client?.send(["type": "clipboard.remove", "id": entry.id])
     }
 
 
@@ -712,7 +888,7 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
 
     // MARK: Messages
 
-    /// The Messages widget appeared or went away: Gossip only refreshes conversations while one is showing.
+    /// Refresh the inbox count while at least one Phone widget is visible.
     func messagesVisible(_ visible: Bool) {
         messagesViewers = max(0, messagesViewers + (visible ? 1 : -1))
         if visible, messagesViewers == 1 {
@@ -727,9 +903,9 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
 
     func openThread(_ thread: MessageThread?) {
         let height = contentHeight
+        composingNew = false
         openThreadID = thread?.id
         conversation = []
-        composeText = ""
         if contentHeight != height { host?.shelf.invalidateLayout(for: Self.widgetID) }
         guard let thread else { return }
         client?.send(["type": "messages.thread", "threadId": thread.id])
@@ -737,19 +913,16 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
     }
 
     func sendMessage() {
-        let body = composeText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !body.isEmpty, let thread = openThread else { return }
-        client?.send(["type": "messages.send", "phoneId": thread.phoneId, "address": thread.address, "body": body])
-        composeText = ""
+        if let smsTarget { sendDraft(smsTarget) }
     }
 
     /// The new-message composer in place of the list, or back to the list.
     func composeNew(_ composing: Bool) {
         let height = contentHeight
         composingNew = composing
+        openThreadID = nil
         recipientQuery = ""
         recipient = nil
-        composeText = ""
         if contentHeight != height { host?.shelf.invalidateLayout(for: Self.widgetID) }
         if composing { host?.shelf.requestKeyboardFocus() }
     }
@@ -770,14 +943,6 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
 
     nonisolated static func isPhoneNumber(_ text: String) -> Bool {
         text.range(of: #"^\+?[0-9\-() ]{3,20}$"#, options: .regularExpression) != nil && text.contains(where: \.isNumber)
-    }
-
-    func sendNewMessage() {
-        let body = composeText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !body.isEmpty, let recipient else { return }
-        client?.send(["type": "messages.send", "phoneId": recipient.phoneId, "address": recipient.number, "body": body])
-        host?.feedback.play(.success)
-        composeNew(false)
     }
 
     /// The phone's contacts matching a name or number, at most six, from Gossip's copy of them; none after 3 seconds
@@ -834,7 +999,7 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
     /// The phone's apps that have notified most recently, for the top of the app menu.
     var recentApps: [PhoneApp] {
         var seen = Set<String>()
-        return notifications.compactMap { notification in
+        return visibleNotifications.compactMap { notification in
             guard seen.insert(notification.appPackage).inserted else { return nil }
             return phoneApps?.first { $0.package == notification.appPackage }
         }
@@ -870,11 +1035,10 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
     /// Opens an http(s) link on the phone: at once with Shizuku there, else from a notification on the phone.
     @discardableResult
     func openOnPhone(_ url: URL) -> Bool {
-        guard let phone, let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https", url.host != nil else {
+        guard let phone, phone.online, let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https", url.host != nil else {
             return false
         }
         client?.send(["type": "url.open", "deviceId": phone.id, "url": url.absoluteString])
-        host?.feedback.play(.success)
         return true
     }
 
@@ -921,23 +1085,37 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
     /// What Gossip takes in one go.
     static let maxFilesPerDrop = 20
 
+    private func scheduleTransferExpiry() {
+        expireTransfers?.cancel()
+        guard let next = transfers.filter(\.isFinished).map(\.expiresAt).min() else { return }
+        expireTransfers = Task { [weak self] in
+            do { try await Task.sleep(for: .seconds(max(0, next.timeIntervalSinceNow))) } catch { return }
+            self?.transfers.removeAll { $0.isFinished && $0.expiresAt <= .now }
+            self?.scheduleTransferExpiry()
+        }
+    }
+
     nonisolated static func isRegularFile(_ url: URL) -> Bool {
         url.isFileURL && (try? url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true
     }
 
     /// Files go to the phone, which asks there before saving them; a web link opens on the phone.
     func receiveDrop(_ urls: [URL]) -> Bool {
-        guard let phone, isConnected else { return false }
+        guard let phone, isConnected, phone.online else { return false }
         let files = urls.filter(Self.isRegularFile)
-        if !files.isEmpty {
-            client?.send(["type": "file.send", "deviceId": phone.id, "paths": files.prefix(Self.maxFilesPerDrop).map(\.path)])
-            host?.feedback.play(.success)
-            return true
+        guard files.count <= Self.maxFilesPerDrop else {
+            postBanner("gossip.file.limit", title: "Send up to \(Self.maxFilesPerDrop) files at once",
+                       body: "Split this drop into smaller batches.", symbol: "doc.on.doc")
+            return false
         }
-        if urls.contains(where: \.isFileURL) {
+        if urls.filter(\.isFileURL).count != files.count {
             postBanner("gossip.file.folder", title: "Only files can go to the phone",
                        body: "Compress a folder first, then drop the archive.", symbol: "folder")
             return false
+        }
+        if !files.isEmpty {
+            client?.send(["type": "file.send", "deviceId": phone.id, "paths": files.map(\.path)])
+            return true
         }
         return urls.first.map { openOnPhone($0) } ?? false
     }
@@ -951,6 +1129,18 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
 
     func cancel(_ transfer: FileTransfer) {
         client?.send(["type": "file.cancel", "transferId": transfer.transferId])
+    }
+
+    func canRetry(_ transfer: FileTransfer) -> Bool {
+        transfer.outgoing && transfer.isFinished && transfer.state != "done" && bridgeVersion >= 2
+            && devices.contains { $0.id == transfer.deviceId && $0.online }
+    }
+
+    func retry(_ transfer: FileTransfer) {
+        guard canRetry(transfer) else { return }
+        client?.send(["type": "file.retry", "transferId": transfer.id, "deviceId": transfer.deviceId])
+        transferHistory.removeAll { $0.id == transfer.id }
+        transfers.removeAll { $0.id == transfer.id }
     }
 
     func reveal(_ transfer: FileTransfer) {
@@ -1015,6 +1205,32 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
         Set(host?.preferences.value(forKey: "mutedApps", as: [String].self) ?? [])
     }
 
+    var favoriteApps: Set<String> { Set(host?.preferences.value(forKey: "favoriteApps", as: [String].self) ?? []) }
+    var favoriteSenders: Set<String> { Set(host?.preferences.value(forKey: "favoriteSenders", as: [String].self) ?? []) }
+
+    func toggleFavorite(_ value: String, sender: Bool = false) {
+        let updated = (sender ? favoriteSenders : favoriteApps).symmetricDifference([value])
+        setPreference(updated.sorted(), forKey: sender ? "favoriteSenders" : "favoriteApps")
+    }
+
+    var quietMacApps: Bool { host?.preferences.value(forKey: "quietMacApps", default: false) ?? false }
+
+    func mode(_ package: String) -> AppMode {
+        isHidden(package) ? .hide : isMuted(package) ? .show : .announce
+    }
+
+    func setMode(_ mode: AppMode, for package: String) {
+        setHidden(package, mode == .hide)
+        setMuted(package, mode != .announce)
+        if mode != .announce, hudNotification?.appPackage == package { closeHUD() }
+        if mode == .hide, focusedNotification?.appPackage == package { unfocus() }
+        if mode != .announce, let key = callHUDKey, notifications.contains(where: { $0.key == key && $0.appPackage == package }) {
+            host?.hud.dismiss(id: Self.callHUDID)
+            callHUDKey = nil
+        }
+        publishActivity()
+    }
+
     var hiddenApps: Set<String> {
         Set(host?.preferences.value(forKey: "hiddenApps", as: [String].self) ?? [])
     }
@@ -1067,6 +1283,15 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
     func setPreference<Value: Codable>(_ value: Value, forKey key: String) {
         objectWillChange.send()
         host?.preferences.setValue(value, forKey: key)
+        if key == "show" || key == "announce" || key == "pausedUntil" {
+            if !showsNotifications || !announcesNotifications || announcementsPausedUntil != nil {
+                closeHUD()
+                host?.hud.dismiss(id: Self.callHUDID)
+                callHUDKey = nil
+            }
+            if !showsNotifications, focusedKey != nil { unfocus() }
+            publishActivity()
+        }
     }
 
     private func rememberApp(package: String, name: String) {
@@ -1087,6 +1312,7 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
     /// When the hold last changed. The host can take the card away (another surface claims the notch) without the
     /// hover ever ending, so a hold this old no longer holds back announcements.
     private var heldSince = Date.distantPast
+    private var lastAnnounced = Date.distantPast
 
     private var hudHeld: Bool {
         guard hudNotification != nil, hudExpanded || hudHovered else { return false }
@@ -1096,7 +1322,11 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
     private func announce(_ notification: PhoneNotification) {
         guard host != nil, showsNotifications, announcesNotifications, announcementsPausedUntil == nil,
               !isMuted(notification.appPackage), !isHidden(notification.appPackage) else { return }
-        if hudHeld, hudNotification?.key != notification.key {
+        if quietMacApps, !favoriteApps.contains(notification.appPackage), !favoriteSenders.contains(notification.senderKey),
+           let app = MacCounterpart.app(package: notification.appPackage, name: notification.appName),
+           NSWorkspace.shared.runningApplications.contains(where: { $0.bundleURL == app }) { return }
+        let burst = hudNotification?.appPackage == notification.appPackage && Date().timeIntervalSince(lastAnnounced) < 3
+        if (hudHeld || burst), hudNotification?.key != notification.key {
             arrivedWhileHeld += 1
             return
         }
@@ -1105,6 +1335,7 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
             hudHovered = false
             arrivedWhileHeld = 0
         }
+        lastAnnounced = Date()
         hudNotification = notification
         presentNotificationHUD()
     }
@@ -1112,7 +1343,8 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
     /// Presents, or updates in place, the card for the current notification in its current shape: compact with a
     /// timer, or open (clicked, or under the pointer) until closed.
     private func presentNotificationHUD(timer: TimeInterval? = nil) {
-        guard let host, let notification = hudNotification else { return }
+        guard let host, let original = hudNotification else { return }
+        let notification = privatePreviews ? original.privatePreview : original
         let expanded = hudExpanded
         let layout = NotificationCard.layout(for: notification, geometry: host.environment.notchGeometry,
                                              picture: picture(for: notification), expanded: expanded)
@@ -1121,7 +1353,7 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
             ? nil : timer ?? hudDuration + Double(min(6, max(0, layout.measuredLines - 2)))
         let presented = host.hud.present(DropletHUDRequest(
             id: Self.notificationHUDID, duration: duration,
-            accessibilityLabel: "\(notification.appName): \(notification.headline)",
+            accessibilityLabel: privatePreviews ? "\(notification.appName): Preview hidden" : "\(notification.appName): \(notification.headline)",
             isExpanded: true, expandedContentHeight: layout.height
         ) { [weak self] in
             if let self { NotificationStrip(droplet: self, notification: notification) }
@@ -1134,7 +1366,12 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
     /// A click on the card opens it (all the text, the picture large, every button) and keeps it until closed; a click
     /// on the open card folds it back with a few seconds left.
     func toggleHUDExpanded() {
-        guard hudNotification != nil else { return }
+        guard let hudNotification else { return }
+        if privatePreviews {
+            closeHUD()
+            open(hudNotification)
+            return
+        }
         hudExpanded.toggle()
         heldSince = Date()
         if !hudExpanded { arrivedWhileHeld = 0 }
@@ -1166,8 +1403,11 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
     private var callHUDKey: String?
 
     /// A ringing call stays in the notch until it is answered, declined or gone; one in progress shows its duration.
-    private func announceCall(_ notification: PhoneNotification) {
-        guard let host, showsNotifications, !isHidden(notification.appPackage) else { return }
+    private func announceCall(_ original: PhoneNotification) {
+        guard let host, showsNotifications, announcesNotifications, announcementsPausedUntil == nil,
+              mode(original.appPackage) == .announce else { return }
+        var notification = privatePreviews ? original.privatePreview : original
+        notification.actions = original.actions
         callHUDKey = notification.key
         let ringing = notification.live?.chronometerDate == nil
         host.hud.present(DropletHUDRequest(
@@ -1203,6 +1443,12 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
     // MARK: Shortcuts and URLs
 
     private func registerShortcuts() {
+        host?.shortcuts.register(id: "notifications", title: "Show phone notifications", defaultShortcut: nil) { [weak self] in
+            self?.revealNotifications()
+        }
+        host?.shortcuts.register(id: "clipboard", title: "Show phone clipboard", defaultShortcut: nil) { [weak self] in
+            self?.reveal(.clipboard)
+        }
         host?.shortcuts.register(id: "ring", title: "Ring my phone", defaultShortcut: nil) { [weak self] in
             self?.ringPhone()
         }
@@ -1356,7 +1602,7 @@ extension GossipDroplet {
             // The first group's summary at the top of the notifications page (activation reloads the history, so
             // "Earlier" never shows in the harness).
             droplet.notifications.removeAll { $0.live != nil }
-            if let group = droplet.notificationGroups.first {
+            if let group = droplet.notificationGroups().first {
                 droplet.summaries[group.id] = NotificationSummary.State(
                     keys: group.notifications.map(\.key),
                     text: "Ana pregunta si llegas a las 7 y Familia confirmó el almuerzo del domingo; Ana espera respuesta.")
@@ -1546,7 +1792,7 @@ extension GossipDroplet: MCPToolProviding {
                            isDestructive: true),
             DropletMCPTool(name: "send_sms", title: "Send a text from the phone",
                            summary: "Sends an SMS from the phone: {\"to\": a phone number, \"body\": up to 1600 characters}. "
-                               + "Returns once the phone has it; delivery is not confirmed.",
+                               + "Returns when requested; delivery is not confirmed.",
                            inputSchemaJSON: #"{"type":"object","properties":{"to":{"type":"string"},"body":{"type":"string","minLength":1,"maxLength":1600}},"required":["to","body"]}"#,
                            isDestructive: true),
             DropletMCPTool(name: "open_on_phone", title: "Open a link on the phone",
@@ -1611,22 +1857,28 @@ extension GossipDroplet: MCPToolProviding {
         case "reply_notification":
             guard let id = arguments["id"] as? String,
                   let text = (arguments["text"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
-                  !text.isEmpty, text.count <= 2000 else { throw ToolError("Pass {\"id\", \"text\"}, text 1 to 2000 characters.") }
+                  !text.isEmpty, text.utf16.count <= 2000 else { throw ToolError("Pass {\"id\", \"text\"}, text 1 to 2000 characters.") }
             guard let notification = visibleNotifications.first(where: { $0.key == id }) else {
                 throw ToolError("No notification with that id; it may be gone. Call list_notifications again.")
             }
             guard notification.hasReply else { throw ToolError("\(notification.appName) doesn't take replies to this notification.") }
+            guard drafts[notification.replyTarget].isEmpty else { throw ToolError("This notification already has a draft or pending reply.") }
+            guard devices.contains(where: { $0.id == notification.deviceId && $0.online }) else { throw ToolError("Phone offline.") }
             quickReply(text, to: notification)
-            return "Sent to \(notification.appName) on the phone."
+            return "Requested a reply through \(notification.appName); delivery is not confirmed."
         case "send_sms":
+            guard phone.online else { throw ToolError("Phone offline.") }
             guard let to = (arguments["to"] as? String)?.trimmingCharacters(in: .whitespaces),
                   to.range(of: #"^[0-9+\-() ]{3,20}$"#, options: .regularExpression) != nil,
                   let body = arguments["body"] as? String, !body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-                  body.count <= 1600 else {
+                  body.utf16.count <= 1600 else {
                 throw ToolError("Pass {\"to\": a phone number, \"body\": 1 to 1600 characters}.")
             }
-            client?.send(["type": "messages.send", "phoneId": phone.id, "address": to, "body": body])
-            return "Handed to \(phone.name) to send to \(to)."
+            let target = Drafts.Target.sms(device: phone.id, address: to)
+            guard drafts[target].isEmpty else { throw ToolError("There is already a draft or pending text for that number.") }
+            drafts[target] = body
+            sendDraft(target)
+            return "Requested a text through \(phone.name); delivery is not confirmed."
         case "open_on_phone":
             guard let url = (arguments["url"] as? String).flatMap({ URL(string: $0.trimmingCharacters(in: .whitespaces)) }),
                   openOnPhone(url) else { throw ToolError("Pass {\"url\"}: an http or https link.") }

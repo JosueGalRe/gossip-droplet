@@ -3,6 +3,72 @@ import Foundation
 import Testing
 @testable import Gossip
 
+struct HomeRowTests {
+    @Test func keepsMessagesAheadOfMusicAndNeverSplitsARow() {
+        for height in [116.0, 120, 124, 140] {
+            let usual = HomeRows(height: height, offers: 0, transfers: 0, call: false, activity: true, latest: 5, playing: true)
+            #expect(usual.notifications == 1 && usual.live && usual.media && !usual.expandedPlayer)
+            let busy = HomeRows(height: height, offers: 1, transfers: 1, call: false, activity: true, latest: 5, playing: true)
+            #expect(busy.files == 2 && busy.notifications == 1 && !busy.live && !busy.media)
+            let call = HomeRows(height: height, offers: 2, transfers: 1, call: true, activity: true, latest: 5, playing: true)
+            #expect(call.live && call.files == 2 && call.notifications == 0 && !call.media)
+        }
+    }
+}
+
+struct ContinuityTests {
+    @Test @MainActor func openingARedactedPreviewRestoresOnlyItsOwnDraft() throws {
+        let droplet = GossipDroplet.sample()
+        let notification = try #require(droplet.notifications.first { $0.hasReply })
+        let thread = try #require(droplet.threads.first)
+        droplet.open(notification.privatePreview)
+        #expect(droplet.focusedNotification == notification)
+        droplet.replyText = "Draft for this notification"
+        droplet.open(thread)
+        #expect(droplet.composeText.isEmpty)
+        droplet.composeText = "Text draft"
+        droplet.open(notification.privatePreview)
+        #expect(droplet.replyText == "Draft for this notification")
+        droplet.open(thread)
+        #expect(droplet.composeText == "Text draft")
+    }
+
+    @Test func onlyTheMatchingConfirmationClearsADraft() throws {
+        let ana = Drafts.Target.sms(device: "phone", address: "1")
+        let carlos = Drafts.Target.sms(device: "phone", address: "2")
+        var drafts = Drafts()
+        drafts[ana] = "Hello"
+        let first = drafts.begin(ana)
+        let attempt = try #require(first)
+        drafts[carlos] = "Later"
+        #expect(drafts.begin(ana) == nil)
+        #expect(drafts.complete(attempt, device: "other", ok: true) == nil)
+        #expect(drafts.complete(attempt, device: "phone", ok: false) == ana)
+        #expect(drafts.status(ana) == .failed && drafts[ana] == "Hello")
+        let second = drafts.begin(ana)
+        let retry = try #require(second)
+        #expect(drafts.complete(attempt, device: "phone", ok: true) == nil)
+        #expect(drafts.complete(retry, device: "phone", ok: true) == ana)
+        #expect(drafts[ana].isEmpty && drafts[carlos] == "Later")
+    }
+
+    @Test func privacyKeepsRoutingButDropsSensitiveFields() throws {
+        let original = PhoneNotification(deviceId: "p", id: "n", appPackage: "app", appName: "Chat", title: "Ana",
+                                         body: "Código 482913", iconBase64: nil, hasReply: true, timestamp: 0, replay: nil,
+                                         avatarBase64: "photo", pictureBase64: "picture", smartReplies: ["Yes"], links: ["https://example.com"])
+        let preview = original.privatePreview
+        #expect(preview.key == original.key && preview.headline == "Chat")
+        #expect(!preview.matches("Ana") && !preview.matches("482913") && preview.otpCode == nil)
+        #expect(preview.avatarBase64 == nil && preview.pictureBase64 == nil && preview.smartReplies == nil && preview.link == nil)
+        var drafts = Drafts()
+        drafts[original.replyTarget] = "Reply"
+        let request = drafts.begin(original.replyTarget)
+        let attempt = try #require(request)
+        #expect(drafts.complete(attempt, device: "p", ok: nil) == original.replyTarget)
+        #expect(drafts.status(original.replyTarget) == .unknown && drafts[original.replyTarget] == "Reply")
+    }
+}
+
 struct LowBatteryLatchTests {
     /// Feeds readings in order and returns which ones raised the alert.
     private func alerts(_ readings: [(level: Int, charging: Bool)]) -> [Bool] {

@@ -1,8 +1,7 @@
 import DroppyKit
 import SwiftUI
 
-/// The phone's SMS conversations: the list, then one conversation with a field to answer in. Gossip refreshes the list
-/// only while this page is on screen.
+/// The phone's SMS conversations: the list, then one conversation with a field to answer in.
 struct MessagesPage: View {
     @ObservedObject var droplet: GossipDroplet
     let context: ShelfWidgetContext
@@ -41,8 +40,6 @@ struct MessagesPage: View {
                 }
             }
         }
-        .onAppear { droplet.messagesVisible(true) }
-        .onDisappear { droplet.messagesVisible(false) }
     }
 
     /// Narrow: the newest conversations that fit, each a button to the full widget in that conversation.
@@ -56,10 +53,10 @@ struct MessagesPage: View {
                     Button { droplet.open(thread) } label: {
                         HStack(spacing: DroppySpacing.sm) {
                             VStack(alignment: .leading, spacing: 0) {
-                                Text(thread.title)
+                                Text(droplet.privatePreviews ? "Message" : thread.title)
                                     .font(.system(size: 12, weight: thread.unread > 0 ? .bold : .semibold))
                                     .foregroundStyle(AdaptiveColors.notchSurfacePrimaryText)
-                                Text((thread.outgoing ? "You: " : "") + thread.snippet)
+                                Text(droplet.privatePreviews ? "Preview hidden" : (thread.outgoing ? "You: " : "") + thread.snippet)
                                     .font(.system(size: 11))
                                     .foregroundStyle(AdaptiveColors.notchSurfaceSecondaryText)
                             }
@@ -152,11 +149,12 @@ private struct NewMessage: View {
                         .font(.system(size: 13))
                         .foregroundStyle(AdaptiveColors.notchSurfacePrimaryText)
                         .focused($focus, equals: .message)
-                        .onSubmit { droplet.sendNewMessage() }
+                        .disabled(droplet.smsStatus == .sending)
+                        .onSubmit { droplet.sendMessage() }
                         .onExitCommand { droplet.composeNew(false) }
-                    Button("Send") { droplet.sendNewMessage() }
+                    Button(droplet.smsStatus.rawValue) { droplet.sendMessage() }
                         .buttonStyle(DroppyWashPillButtonStyle(height: DroppyWashSize.row, tone: .accent(AdaptiveColors.selectionBlueAuto)))
-                        .disabled(droplet.composeText.trimmingCharacters(in: .whitespaces).isEmpty)
+                        .disabled(droplet.smsStatus == .sending || droplet.composeText.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
             } else {
                 TextField("Name or number", text: $droplet.recipientQuery)
@@ -260,7 +258,7 @@ private struct ThreadList: View {
                             HStack(spacing: DroppySpacing.sm) {
                                 VStack(alignment: .leading, spacing: 0) {
                                     HStack(spacing: DroppySpacing.xs) {
-                                        Text(thread.title)
+                                        Text(droplet.privatePreviews ? "Message" : thread.title)
                                             .font(.system(size: 12, weight: thread.unread > 0 ? .bold : .semibold))
                                             .foregroundStyle(AdaptiveColors.notchSurfacePrimaryText)
                                         Text(RelativeTime.short(Date(timeIntervalSince1970: thread.date), now: timeline.date))
@@ -268,7 +266,7 @@ private struct ThreadList: View {
                                             .monospacedDigit()
                                             .foregroundStyle(AdaptiveColors.notchSurfaceTertiaryText)
                                     }
-                                    Text((thread.outgoing ? "You: " : "") + thread.snippet)
+                                    Text(droplet.privatePreviews ? "Preview hidden" : (thread.outgoing ? "You: " : "") + thread.snippet)
                                         .font(.system(size: 11))
                                         .foregroundStyle(AdaptiveColors.notchSurfaceSecondaryText)
                                 }
@@ -320,11 +318,12 @@ private struct Conversation: View {
                     .font(.system(size: 13))
                     .foregroundStyle(AdaptiveColors.notchSurfacePrimaryText)
                     .focused($focused)
+                    .disabled(droplet.smsStatus == .sending)
                     .onSubmit { droplet.sendMessage() }
                     .onExitCommand { droplet.openThread(nil) }
-                Button("Send") { droplet.sendMessage() }
+                Button(droplet.smsStatus.rawValue) { droplet.sendMessage() }
                     .buttonStyle(DroppyWashPillButtonStyle(height: DroppyWashSize.row, tone: .accent(AdaptiveColors.selectionBlueAuto)))
-                    .disabled(droplet.composeText.trimmingCharacters(in: .whitespaces).isEmpty)
+                    .disabled(droplet.smsStatus == .sending || droplet.composeText.trimmingCharacters(in: .whitespaces).isEmpty)
             }
         }
         .onAppear { focused = true }
@@ -346,7 +345,7 @@ private struct Bubble: View {
                     .background(message.outgoing ? Color.accentColor.opacity(0.55) : AdaptiveColors.notchSurfaceCardFill,
                                 in: RoundedRectangle(cornerRadius: DroppyRadius.ml, style: .continuous))
                 if message.failed || message.sending {
-                    Text(message.failed ? "Not sent" : "Sending…")
+                    Text(message.failed ? (message.unconfirmed == false ? "Not sent" : "Send not confirmed") : "Sending…")
                         .font(.system(size: 10))
                         .foregroundStyle(message.failed ? Color.red : AdaptiveColors.notchSurfaceTertiaryText)
                 }

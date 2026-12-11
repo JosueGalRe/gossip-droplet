@@ -28,7 +28,7 @@ struct FocusedNotification: View {
         var height: CGFloat = 16 + DroppyWidgetMetrics.single.headerHeight + 8   // insets, the widget's header, spacing
         height += DroppyWashSize.row + 8      // back, app and time
         height += max(32, 17 + 2 + ceil(measured.height / lineHeight) * lineHeight)
-        if let picture, picture.size.width > 0 {
+        if let picture, picture.size != .zero {
             height += 8 + pictureHeight(picture)
         }
         if QuickActions.hasAny(notification) { height += 8 + DroppyWashSize.row }
@@ -60,7 +60,7 @@ struct FocusedNotification: View {
                         .help("Open \(notification.appName) on the Mac")
                         .accessibilityLabel("Open \(notification.appName) on the Mac")
                 }
-                SnoozeButton(droplet: droplet, notification: notification)
+                NotificationOptions(droplet: droplet, notification: notification)
                 Button { droplet.dismiss(notification) } label: { Image(systemName: "xmark") }
                     .help("Dismiss on phone")
                     .accessibilityLabel("Dismiss on phone")
@@ -107,11 +107,12 @@ struct FocusedNotification: View {
                         .font(.system(size: 13))
                         .foregroundStyle(AdaptiveColors.notchSurfacePrimaryText)
                         .focused($replyFocused)
+                        .disabled(droplet.replyStatus == .sending)
                         .onSubmit { droplet.sendReply() }
                         .onExitCommand { droplet.unfocus() }
-                    Button("Send") { droplet.sendReply() }
+                    Button(droplet.replyStatus.rawValue) { droplet.sendReply() }
                         .buttonStyle(DroppyWashPillButtonStyle(height: DroppyWashSize.row, tone: .accent(AdaptiveColors.selectionBlueAuto)))
-                        .disabled(droplet.replyText.trimmingCharacters(in: .whitespaces).isEmpty)
+                        .disabled(droplet.replyStatus == .sending || droplet.replyText.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
                 .padding(.horizontal, DroppySpacing.smd)
                 .frame(height: 28)

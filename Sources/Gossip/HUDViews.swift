@@ -33,8 +33,6 @@ struct NotificationCard: View {
         /// Lines the body shows, and the lines it needs at this width.
         let bodyLines: Int
         let measuredLines: Int
-        /// Open and longer than [maxExpandedLines]: the body scrolls.
-        let scrolls: Bool
         let pictureHeight: CGFloat
         let height: CGFloat
     }
@@ -52,8 +50,7 @@ struct NotificationCard: View {
                        expanded: Bool) -> Layout {
         let contentWidth = geometry.compactShell.usesNotchStyle
             ? geometry.closedWidth + 144 : DroppyLiveActivityMetrics.interactiveIslandWidth - 32
-        let buttons: CGFloat = expanded ? 80 : 52
-        let textWidth = max(120, contentWidth - 36 - buttons - 8 - (!expanded && picture != nil ? 48 : 0))
+        let textWidth = max(120, contentWidth - (!expanded && picture != nil ? 48 : 0))
         let measured = (notification.body as NSString).boundingRect(
             with: CGSize(width: textWidth, height: .greatestFiniteMagnitude),
             options: [.usesLineFragmentOrigin, .usesFontLeading],
@@ -62,75 +59,72 @@ struct NotificationCard: View {
         let measuredLines = max(1, Int(ceil(measured.height / lineHeight)))
         let maxLines = expanded ? maxExpandedLines : maxCompactLines
         let bodyLines = min(maxLines, measuredLines)
-        var height = max(28, 17 + 2 + CGFloat(bodyLines) * lineHeight)
+        let bodyHeight = notification.body.isEmpty ? 0 : DroppySpacing.sm + CGFloat(bodyLines) * lineHeight
+        var height = 24 + bodyHeight + DroppySpacing.sm + DroppyWashSize.row
+        if !expanded, picture != nil { height = max(height, 40 + 2 * DroppySpacing.sm + 24 + DroppyWashSize.row) }
         var pictureHeight: CGFloat = 0
         if expanded, let picture, picture.size.width > 0 {
-            pictureHeight = min(160, (contentWidth - 36) * picture.size.height / picture.size.width)
+            pictureHeight = min(160, contentWidth * picture.size.height / picture.size.width)
             height += 8 + pictureHeight
         }
-        if QuickActions.hasAny(notification) { height += 8 + DroppyWashSize.row }
-        return Layout(bodyLines: bodyLines, measuredLines: measuredLines, scrolls: expanded && measuredLines > maxLines,
+        return Layout(bodyLines: bodyLines, measuredLines: measuredLines,
                       pictureHeight: pictureHeight, height: ceil(height))
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: DroppySpacing.sm) {
-            HStack(alignment: .top, spacing: DroppySpacing.sm) {
-                SenderAvatar(droplet: droplet, notification: notification, size: 28)
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: DroppySpacing.xs) {
-                        Text(notification.headline)
-                            .font(.system(size: 13, weight: .semibold))
-                            .foregroundStyle(AdaptiveColors.notchSurfacePrimaryText)
-                            .lineLimit(1)
-                        if droplet.arrivedWhileHeld > 0 {
-                            Text("\(droplet.arrivedWhileHeld) new")
-                                .font(.system(size: 10, weight: .semibold))
-                                .foregroundStyle(AdaptiveColors.notchSurfaceSecondaryText)
-                                .padding(.horizontal, 6)
-                                .padding(.vertical, 1)
-                                .background(AdaptiveColors.notchSurfaceCardFill, in: Capsule())
-                                .help("Arrived while this one was open; they are in the shelf")
-                        }
+            HStack(spacing: DroppySpacing.sm) {
+                SenderAvatar(droplet: droplet, notification: notification, size: 22)
+                Text(notification.headline)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(AdaptiveColors.notchSurfacePrimaryText)
+                    .lineLimit(1)
+                Spacer(minLength: 0)
+                if droplet.arrivedWhileHeld > 0 {
+                    Button("\(droplet.arrivedWhileHeld) new") { droplet.revealNotifications() }
+                        .buttonStyle(DroppyWashPillButtonStyle(height: DroppyWashSize.row))
+                        .fixedSize()
+                }
+                Button { droplet.closeHUD() } label: { Image(systemName: "xmark") }
+                    .buttonStyle(DroppyWashCircleButtonStyle(diameter: DroppyWashSize.row))
+                    .help("Close on Mac")
+                    .accessibilityLabel("Close on Mac")
+            }
+            .frame(height: 24)
+            if !notification.body.isEmpty || (!expanded && droplet.picture(for: notification) != nil) {
+                HStack(alignment: .top, spacing: DroppySpacing.sm) {
+                    if !notification.body.isEmpty { bodyText }
+                    if !expanded, let picture = droplet.picture(for: notification) {
+                        Image(nsImage: picture).resizable().aspectRatio(contentMode: .fill)
+                            .frame(width: 40, height: 40)
+                            .clipShape(RoundedRectangle(cornerRadius: DroppyRadius.small, style: .continuous))
                     }
-                    bodyText
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                if !expanded, let picture = droplet.picture(for: notification) {
-                    Image(nsImage: picture).resizable().aspectRatio(contentMode: .fill)
-                        .frame(width: 40, height: 40)
-                        .clipShape(RoundedRectangle(cornerRadius: DroppyRadius.small, style: .continuous))
-                }
-                HStack(spacing: DroppySpacing.xs) {
-                    Button {
-                        droplet.revealNotifications()
-                        if notification.hasReply { droplet.startReply(to: notification) }
-                    } label: { Image(systemName: notification.hasReply ? "arrowshape.turn.up.left" : "tray") }
-                        .help(notification.hasReply ? "Reply" : "Show in the shelf")
-                        .accessibilityLabel(notification.hasReply ? "Reply" : "Show in the shelf")
-                    if expanded {
-                        Button { droplet.closeHUD() } label: { Image(systemName: "chevron.up") }
-                            .help("Close (keeps it on the phone)")
-                            .accessibilityLabel("Close")
-                    }
-                    Button { droplet.dismiss(notification) } label: { Image(systemName: "xmark") }
-                        .help("Dismiss on phone")
-                        .accessibilityLabel("Dismiss on phone")
-                }
-                .buttonStyle(DroppyWashCircleButtonStyle(diameter: DroppyWashSize.row))
             }
             if expanded, layout.pictureHeight > 0, let picture = droplet.picture(for: notification) {
                 Image(nsImage: picture).resizable().aspectRatio(contentMode: .fit)
                     .frame(height: layout.pictureHeight)
                     .clipShape(RoundedRectangle(cornerRadius: DroppyRadius.small, style: .continuous))
-                    .padding(.leading, 36)
             }
-            if QuickActions.hasAny(notification) {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    QuickActions(droplet: droplet, notification: notification, limit: expanded ? 8 : 3)
+            HStack(spacing: DroppySpacing.xs) {
+                Button(notification.hasReply ? "Reply" : "Open") {
+                    droplet.closeHUD()
+                    droplet.open(notification)
                 }
-                .droppyScrollEdgeFade(.horizontal)
+                .buttonStyle(DroppyWashPillButtonStyle(height: DroppyWashSize.row, tone: .accent(AdaptiveColors.selectionBlueAuto)))
+                .fixedSize()
+                if QuickActions.hasAny(notification) {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        QuickActions(droplet: droplet, notification: notification, limit: expanded ? 8 : 3)
+                    }
+                    .droppyScrollEdgeFade(.horizontal)
+                } else { Spacer(minLength: 0) }
+                Button { droplet.dismiss(notification) } label: { Image(systemName: "bell.slash") }
+                    .buttonStyle(DroppyWashCircleButtonStyle(diameter: DroppyWashSize.row))
+                    .help("Dismiss on phone")
+                    .accessibilityLabel("Dismiss on phone")
             }
+            .frame(height: DroppyWashSize.row)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .contentShape(Rectangle())
@@ -144,7 +138,8 @@ struct NotificationCard: View {
         let text = Text(notification.body)
             .font(.system(size: 12))
             .foregroundStyle(AdaptiveColors.notchSurfaceSecondaryText)
-        if layout.scrolls {
+        // The island can wrap onto more lines than the display used to measure the request.
+        if expanded {
             ScrollView(.vertical, showsIndicators: true) {
                 text.fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)

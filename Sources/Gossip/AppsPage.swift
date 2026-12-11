@@ -2,8 +2,39 @@ import AppKit
 import DroppyKit
 import SwiftUI
 
-/// Settings → Phone apps: every app on the phone with its icon, each switched on to announce in the notch. An app
-/// switched off stays in the widget quietly; the droplet's page lists it, where it can be hidden altogether.
+enum AppMode: String, CaseIterable {
+    case announce = "Announce", show = "Show only", hide = "Hidden"
+
+    var symbol: String {
+        switch self {
+        case .announce: "bell.fill"
+        case .show: "eye.fill"
+        case .hide: "eye.slash.fill"
+        }
+    }
+}
+
+struct AppControls: View {
+    @ObservedObject var droplet: GossipDroplet
+    let package: String
+
+    var body: some View {
+        let favorite = droplet.favoriteApps.contains(package)
+        Button { droplet.toggleFavorite(package) } label: {
+            Image(systemName: favorite ? "star.fill" : "star")
+                .symbolVariant(.none)
+                .foregroundStyle(favorite ? Color.accentColor : Color.secondary)
+        }
+        .buttonStyle(.borderless)
+        .accessibilityLabel(favorite ? "Remove favorite" : "Prioritize app")
+        .help("Show first in notifications and phone apps")
+        DropletLiquidMenuPicker(droplet.appName(package), selection: Binding(
+            get: { droplet.mode(package) }, set: { droplet.setMode($0, for: package) }),
+            options: AppMode.allCases.map { SettingsPickerOption(id: $0, title: $0.rawValue, icon: $0.symbol) })
+            .fixedSize()
+    }
+}
+
 struct AppsPage: View {
     static let id = "apps"
 
@@ -12,7 +43,7 @@ struct AppsPage: View {
     var body: some View {
         DropletSettingsPage {
             DropletSettingsSection {
-                settingsSectionHeader("Announce in the notch")
+                settingsSectionHeader("Notification preferences")
             } content: {
                 DropletSettingsCard {
                     if let error = droplet.phoneAppsError {
@@ -24,13 +55,7 @@ struct AppsPage: View {
                     }
                     ForEach(shown, id: \.package) { app in
                         SettingsAppRow(icon: droplet.appIcons[app.package], name: app.name) {
-                            if droplet.isHidden(app.package) {
-                                Text("Hidden").font(.subheadline).foregroundStyle(.secondary)
-                            }
-                            Toggle(app.name, isOn: announces(app.package))
-                                .toggleStyle(.switch)
-                                .labelsHidden()
-                                .controlSize(.mini)
+                            AppControls(droplet: droplet, package: app.package)
                         }
                     }
                 }
@@ -44,17 +69,6 @@ struct AppsPage: View {
         let query = droplet.appQuery.trimmingCharacters(in: .whitespaces)
         guard !query.isEmpty else { return droplet.allApps }
         return droplet.allApps.filter { $0.name.localizedCaseInsensitiveContains(query) }
-    }
-
-    /// On announces; off keeps the app quiet in the widget, and on again announces it even if it was hidden.
-    private func announces(_ package: String) -> Binding<Bool> {
-        Binding(
-            get: { !droplet.isMuted(package) && !droplet.isHidden(package) },
-            set: { on in
-                droplet.setMuted(package, !on)
-                if on { droplet.setHidden(package, false) }
-            }
-        )
     }
 
     struct Toolbar: View {

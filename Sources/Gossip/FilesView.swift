@@ -7,17 +7,14 @@ import SwiftUI
 struct FileRows: View {
     @ObservedObject var droplet: GossipDroplet
 
-    static let rowHeight: CGFloat = 28
-    static let maxRows = 2
-
-    static func rows(_ droplet: GossipDroplet) -> Int { min(maxRows, droplet.fileOffers.count + droplet.transfers.count) }
-    static func height(rows: Int) -> CGFloat { rows == 0 ? 0 : CGFloat(rows) * rowHeight + CGFloat(rows - 1) * 2 }
+    let limit: Int
+    static let rowHeight: CGFloat = 36
 
     var body: some View {
-        let offers = droplet.fileOffers.prefix(Self.maxRows)
-        VStack(alignment: .leading, spacing: 2) {
+        let offers = droplet.fileOffers.prefix(limit)
+        VStack(alignment: .leading, spacing: DroppySpacing.xs) {
             ForEach(offers) { offer in OfferRow(droplet: droplet, offer: offer) }
-            ForEach(droplet.transfers.prefix(Self.maxRows - offers.count)) { transfer in
+            ForEach(droplet.transfers.prefix(limit - offers.count)) { transfer in
                 TransferRow(droplet: droplet, transfer: transfer)
             }
         }
@@ -30,15 +27,15 @@ private struct OfferRow: View {
 
     var body: some View {
         HStack(spacing: DroppySpacing.sm) {
-            FileName(symbol: "arrow.down.doc", name: offer.name,
+            FileName(symbol: "arrow.down.doc", name: droplet.privatePreviews ? "Incoming file" : offer.name,
                      detail: ByteCountFormatter.string(fromByteCount: offer.size, countStyle: .file))
             Button { droplet.respond(to: offer, accept: false) } label: { Image(systemName: "xmark") }
                 .buttonStyle(DroppyWashCircleButtonStyle(diameter: DroppyWashSize.row))
                 .help("Decline")
-                .accessibilityLabel("Decline \(offer.name)")
+                .accessibilityLabel(droplet.privatePreviews ? "Decline file" : "Decline \(offer.name)")
             Button("Accept") { droplet.respond(to: offer, accept: true) }
                 .buttonStyle(DroppyWashPillButtonStyle(height: DroppyWashSize.row, tone: .accent(AdaptiveColors.selectionBlueAuto)))
-                .accessibilityLabel("Accept \(offer.name)")
+                .accessibilityLabel(droplet.privatePreviews ? "Accept file" : "Accept \(offer.name)")
         }
         .padding(.horizontal, DroppySpacing.xs)
         .frame(height: FileRows.rowHeight)
@@ -63,23 +60,33 @@ private struct TransferRow: View {
 
     private var row: some View {
         HStack(spacing: DroppySpacing.sm) {
-            FileName(symbol: transfer.outgoing ? "arrow.up.doc" : "arrow.down.doc", name: transfer.name, detail: transfer.status)
+            FileName(symbol: transfer.outgoing ? "arrow.up.doc" : "arrow.down.doc",
+                     name: droplet.privatePreviews ? "File transfer" : transfer.name, detail: transfer.status)
             if !transfer.isFinished {
                 Button { droplet.cancel(transfer) } label: { Image(systemName: "xmark") }
                     .buttonStyle(DroppyWashCircleButtonStyle(diameter: DroppyWashSize.row))
                     .help("Cancel")
-                    .accessibilityLabel("Cancel \(transfer.name)")
+                    .accessibilityLabel(droplet.privatePreviews ? "Cancel transfer" : "Cancel \(transfer.name)")
+            } else if transfer.outgoing, transfer.state != "done", droplet.bridgeVersion >= 2 {
+                Button { droplet.retry(transfer) } label: { Image(systemName: "arrow.clockwise") }
+                    .buttonStyle(DroppyWashCircleButtonStyle(diameter: DroppyWashSize.row))
+                    .disabled(!droplet.canRetry(transfer))
+                    .help("Retry transfer")
+                    .accessibilityLabel("Retry transfer")
             }
         }
         .padding(.horizontal, DroppySpacing.xs)
+        .padding(.bottom, transfer.isFinished ? 0 : DroppySpacing.xs)
         .frame(height: FileRows.rowHeight)
         .overlay(alignment: .bottom) {
             if !transfer.isFinished, transfer.state != "waiting" {
-                ProgressView(value: transfer.fraction)
-                    .progressViewStyle(.linear)
-                    .tint(AdaptiveColors.selectionBlueAuto)
-                    .controlSize(.mini)
-                    .padding(.horizontal, DroppySpacing.xs)
+                GeometryReader { proxy in
+                    Capsule().fill(AdaptiveColors.notchSurfaceCardFill)
+                    Capsule().fill(AdaptiveColors.selectionBlueAuto)
+                        .frame(width: proxy.size.width * transfer.fraction)
+                }
+                .frame(height: 2)
+                .padding(.horizontal, DroppySpacing.xs)
             }
         }
         .contentShape(Rectangle())
@@ -97,17 +104,19 @@ private struct FileName: View {
             .font(.system(size: 13))
             .foregroundStyle(AdaptiveColors.notchSurfaceSecondaryText)
             .frame(width: 20)
-        Text(name)
-            .font(.system(size: 12, weight: .semibold))
-            .foregroundStyle(AdaptiveColors.notchSurfacePrimaryText)
-            .lineLimit(1)
-            .truncationMode(.middle)
-        Spacer(minLength: 0)
-        Text(detail)
-            .font(.system(size: 11))
-            .monospacedDigit()
-            .foregroundStyle(AdaptiveColors.notchSurfaceSecondaryText)
-            .lineLimit(1)
+        VStack(alignment: .leading, spacing: 0) {
+            Text(name)
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(AdaptiveColors.notchSurfacePrimaryText)
+                .truncationMode(.middle)
+            Text(detail)
+                .font(.system(size: 11))
+                .monospacedDigit()
+                .foregroundStyle(AdaptiveColors.notchSurfaceSecondaryText)
+        }
+        .lineLimit(1)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .help(name)
     }
 }
 

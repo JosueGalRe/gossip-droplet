@@ -101,6 +101,7 @@ struct QuickActions: View {
             }
             ForEach((notification.smartReplies ?? []).prefix(limit), id: \.self) { reply in
                 Button(reply) { droplet.quickReply(reply, to: notification) }
+                    .disabled(droplet.sending(notification))
                     .help("Send “\(reply)”")
             }
             ForEach((notification.actions ?? []).prefix(2), id: \.self) { action in
@@ -168,13 +169,19 @@ struct ConnectionGate<Content: View>: View {
 
     var body: some View {
         if !droplet.isConnected {
-            Message(text: "Gossip isn't running on this Mac")
+            VStack(spacing: DroppySpacing.sm) {
+                Message(text: "Waiting for Gossip on this Mac…")
+                Button("Open Gossip") { droplet.launchGossip() }
+                    .buttonStyle(DroppyWashPillButtonStyle(height: DroppyWashSize.row))
+            }
         } else if droplet.phone == nil {
             HStack(spacing: DroppySpacing.sm) {
                 Message(text: "No phone paired")
                 Button("Pair a phone") { droplet.openInGossip("pair") }
                     .buttonStyle(DroppyWashPillButtonStyle(height: DroppyWashSize.row, tone: .accent(AdaptiveColors.selectionBlueAuto)))
             }
+        } else if droplet.phone?.online == false, droplet.page == .home {
+            Message(text: "Phone offline · Waiting to reconnect…")
         } else {
             content()
         }
@@ -188,6 +195,8 @@ struct PhoneWidget: View {
     @ObservedObject var droplet: GossipDroplet
     let context: ShelfWidgetContext
     @State private var dropTargeted = false
+    @State private var showingStatus = false
+    @Environment(\.dropletWidgetIsVisible) private var visible
 
     var body: some View {
         VStack(alignment: .leading, spacing: DroppySpacing.sm) {
@@ -213,12 +222,22 @@ struct PhoneWidget: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         // Files go to the phone and a web link opens there.
         .dropDestination(for: URL.self) { urls, _ in droplet.receiveDrop(urls) } isTargeted: { targeted in
-            dropTargeted = targeted && droplet.isConnected && droplet.phone != nil
+            dropTargeted = targeted && droplet.isConnected && droplet.phone?.online == true
         }
         .overlay { if dropTargeted, let phone = droplet.phone { DropHint(phoneName: phone.name) } }
         .allowsHitTesting(!context.isShelfTransitioning)
         // The options disc is the shelf's wash only inside a widget's layout, which not every host hands this mount.
         .environment(\.dropletWidgetLayout, context.layout)
+        // The unread badge is visible on every page.
+        .onAppear { if visible { droplet.messagesVisible(true) } }
+        .onChange(of: visible) { _, shown in
+            droplet.messagesVisible(shown)
+            if !shown, !context.isCompact { droplet.closePrivateDetail() }
+        }
+        .onDisappear {
+            if visible { droplet.messagesVisible(false) }
+            if !context.isCompact { droplet.closePrivateDetail() }
+        }
         .onChange(of: context.isPaired) { _, paired in droplet.pairedChanged(paired) }
     }
 
@@ -228,27 +247,14 @@ struct PhoneWidget: View {
         if let wrap = context.notchWrap {
             ShelfWidgetNotchWrapRow(wrap) {
                 // The connection goes before the name reaches the camera.
-                ViewThatFits(in: .horizontal) {
-                    identity(showsConnection: true)
-                    identity(showsConnection: false)
-                }
+                status
                 .foregroundStyle(AdaptiveColors.notchSurfaceSecondaryText)
             } trailing: {
                 controls
             }
         } else {
             HStack(spacing: DroppySpacing.xsm) {
-                Group {
-                    if context.isCompact {
-                        // Narrow: the battery is the phone's status, in the title's place, and the switch takes the rest.
-                        ViewThatFits(in: .horizontal) {
-                            battery(showsLevel: true)
-                            battery(showsLevel: false)
-                        }
-                    } else {
-                        identity(showsConnection: true)
-                    }
-                }
+                status
                 .foregroundStyle(AdaptiveColors.notchSurfaceSecondaryText)
                 Spacer(minLength: 0)
                 controls
@@ -257,15 +263,63 @@ struct PhoneWidget: View {
         }
     }
 
+    private var status: some View {
+        Button { showingStatus.toggle() } label: {
+            HStack(spacing: DroppySpacing.xsm) {
+                ViewThatFits(in: .horizontal) {
+                    if !context.isCompact {
+                        identity(showsConnection: true)
+                        identity(showsConnection: false)
+                    }
+                    battery(showsLevel: true)
+                    battery(showsLevel: false)
+                }
+                if droplet.privatePreviews {
+                    Image(systemName: "eye.slash").font(.system(size: 11)).accessibilityLabel("Previews hidden")
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help("Phone status")
+        .disabled(droplet.phone == nil)
+        .dropletPopover(isPresented: $showingStatus) {
+            if let phone = droplet.phone {
+                VStack(alignment: .leading, spacing: DroppySpacing.sm) {
+                    Text(phone.name).font(.headline)
+                    ConnectionLabel(phone: phone)
+                    if let battery = phone.battery {
+                        HStack {
+                            BatteryLabel(battery: battery)
+                            Text(battery.charging ? "Charging" : "On battery")
+                        }
+                    }
+                    if let network = phone.network {
+                        Label(network.label, systemImage: network.symbol)
+                    }
+                    if phone.near == true { Label("Nearby", systemImage: "dot.radiowaves.left.and.right") }
+                    Button(droplet.manualPrivacy ? "Turn off manual privacy" : "Hide previews") {
+                        droplet.setPrivacy(manual: !droplet.manualPrivacy)
+                    }
+                    .buttonStyle(DroppyWashPillButtonStyle(height: DroppyWashSize.row))
+                }
+                .padding(.horizontal, DroppySpacing.md)
+                .padding(.vertical, DroppySpacing.sm)
+            }
+        }
+    }
+
     private func identity(showsConnection: Bool) -> some View {
         HStack(spacing: DroppySpacing.xsm) {
-            Image(systemName: "iphone")
-                .font(.system(size: 12, weight: .medium))
             Text(droplet.phone?.name ?? "Phone")
                 .font(.system(size: 12, weight: .semibold))
                 .lineLimit(1)
             if showsConnection, let phone = droplet.phone {
                 ConnectionLabel(phone: phone)
+            }
+            if droplet.phone?.battery != nil { battery(showsLevel: true) }
+            if showsConnection, let network = droplet.phone?.network {
+                Image(systemName: network.symbol, variableValue: network.fraction).font(.system(size: 11))
             }
         }
     }
@@ -325,24 +379,37 @@ private struct ConnectionLabel: View {
     }
 }
 
-/// Droppy's choice discs, Pomodoro's Focus / Break: the page showing is green.
+/// Counts belong to the button that opens that inbox.
 private struct PageSwitch: View {
     @ObservedObject var droplet: GossipDroplet
 
     var body: some View {
         HStack(spacing: DroppyWashChoiceButtonStyle.spacing) {
             segment(.home, symbol: "house", label: "Phone")
-            segment(.notifications, symbol: "bell", label: "Notifications")
-            segment(.messages, symbol: "message", label: "Messages")
+            segment(.notifications, symbol: "bell", label: "Notifications", count: droplet.visibleNotifications.filter { $0.live == nil }.count)
+            segment(.messages, symbol: "message", label: "Messages", count: droplet.unreadCount)
             segment(.clipboard, symbol: "doc.on.clipboard", label: "Clipboard")
         }
     }
 
-    private func segment(_ page: GossipDroplet.Page, symbol: String, label: String) -> some View {
+    private func segment(_ page: GossipDroplet.Page, symbol: String, label: String, count: Int = 0) -> some View {
         Button { droplet.select(page) } label: { Image(systemName: symbol) }
-            .buttonStyle(DroppyWashChoiceButtonStyle(isSelected: droplet.page == page, accent: .green, isIconOnly: true))
+            .buttonStyle(DroppyWashChoiceButtonStyle(isSelected: droplet.page == page, accent: AdaptiveColors.selectionBlueAuto, isIconOnly: true))
+            .overlay(alignment: .topTrailing) {
+                if count > 0 {
+                    Text(count > 99 ? "99+" : "\(count)")
+                        .font(.system(size: 9, weight: .bold)).monospacedDigit()
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 3).frame(minWidth: 13, minHeight: 13)
+                        .background(page == .messages ? AdaptiveColors.selectionBlueAuto : Color(white: 0.26), in: Capsule())
+                        .offset(x: 3, y: -2)
+                        .allowsHitTesting(false)
+                        .transition(DroppyTransition.element)
+                }
+            }
             .help(label)
             .accessibilityLabel(label)
+            .accessibilityValue("\(count)")
     }
 }
 
@@ -367,7 +434,7 @@ private struct NotificationsPage: View {
 
     /// Narrow: the newest that fit, each a button to the full widget with that one open, and the way to the rest.
     @ViewBuilder private var compactBody: some View {
-        let list = droplet.visibleNotifications
+        let list = droplet.previews
         let fit = GossipDroplet.listRows(list.count, fitting: pageBodyHeight)
         if list.isEmpty {
             Message(text: "No notifications")
@@ -389,18 +456,58 @@ private struct NotificationsPage: View {
     }
 }
 
-/// Every notification, grouped by app, scrolling inside the widget. Times refresh once a minute.
-private struct NotificationList: View {
+struct PhoneSearch: View {
     @ObservedObject var droplet: GossipDroplet
+    @Binding var text: String
+    let prompt: String
 
     var body: some View {
+        HStack(spacing: DroppySpacing.xsm) {
+            Image(systemName: "magnifyingglass")
+            TextField(prompt, text: $text)
+                .textFieldStyle(.plain)
+                .onTapGesture { droplet.focusSearch() }
+                .onExitCommand { text = "" }
+            if !text.isEmpty {
+                Button { text = "" } label: { Image(systemName: "xmark.circle.fill") }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Clear search")
+            }
+        }
+        .font(.system(size: 12))
+        .padding(.horizontal, DroppySpacing.sm)
+        .frame(height: DroppyWashSize.row)
+        .background(AdaptiveColors.notchSurfaceCardFill, in: Capsule())
+    }
+}
+
+private struct NotificationList: View {
+    @ObservedObject var droplet: GossipDroplet
+    @State private var query = ""
+
+    var body: some View {
+        let search = droplet.privatePreviews ? "" : query.trimmingCharacters(in: .whitespaces)
+        let groups = droplet.notificationGroups(matching: search)
+        let live = droplet.liveNotifications.filter { $0.matches(search) }
+        let history = droplet.visibleHistory.filter { past in
+            search.isEmpty || [past.appName, past.title, past.body].contains { $0.localizedCaseInsensitiveContains(search) }
+        }
+        VStack(spacing: DroppySpacing.xs) {
+            if !droplet.privatePreviews { PhoneSearch(droplet: droplet, text: $query, prompt: "Search notifications and history") }
+            if groups.isEmpty && live.isEmpty && history.isEmpty { Message(text: "No matching notifications") }
+            results(live: live, groups: groups, history: history, searching: !search.isEmpty)
+        }
+        .onChange(of: droplet.privatePreviews) { _, _ in query = "" }
+    }
+
+    private func results(live: [PhoneNotification], groups: [NotificationGroup], history: [PastNotification], searching: Bool) -> some View {
         TimelineView(.periodic(from: .now, by: 60)) { timeline in
             ScrollView(.vertical, showsIndicators: false) {
                 VStack(alignment: .leading, spacing: DroppySpacing.sm) {
-                    ForEach(droplet.liveNotifications, id: \.key) { notification in
+                    ForEach(live.filter { $0.live?.isCall == true }, id: \.key) { notification in
                         LiveRow(droplet: droplet, notification: notification)
                     }
-                    ForEach(droplet.notificationGroups) { group in
+                    ForEach(groups) { group in
                         VStack(alignment: .leading, spacing: DroppySpacing.xs) {
                             HStack(spacing: DroppySpacing.xsm) {
                                 AppIcon(image: droplet.icon(for: group.latest), size: 14)
@@ -414,11 +521,13 @@ private struct NotificationList: View {
                                         .foregroundStyle(AdaptiveColors.notchSurfaceTertiaryText)
                                 }
                                 Spacer(minLength: 0)
-                                SummarizeButton(droplet: droplet, id: group.id, keys: group.notifications.map(\.key)) {
-                                    group.notifications.map { "\($0.headline): \($0.body)" }
+                                if !droplet.privatePreviews {
+                                    SummarizeButton(droplet: droplet, id: group.id, keys: group.notifications.map(\.key)) {
+                                        group.notifications.map { "\($0.headline): \($0.body)" }
+                                    }
                                 }
                             }
-                            if let text = droplet.summary(for: group.id, keys: group.notifications.map(\.key))?.text {
+                            if !droplet.privatePreviews, let text = droplet.summary(for: group.id, keys: group.notifications.map(\.key))?.text {
                                 SummaryText(text: text)
                             }
                             ForEach(group.notifications, id: \.key) { notification in
@@ -426,7 +535,9 @@ private struct NotificationList: View {
                             }
                         }
                     }
-                    let history = droplet.visibleHistory
+                    ForEach(live.filter { $0.live?.isCall != true }, id: \.key) { notification in
+                        LiveRow(droplet: droplet, notification: notification)
+                    }
                     if !history.isEmpty {
                         VStack(alignment: .leading, spacing: DroppySpacing.xs) {
                             HStack(spacing: DroppySpacing.xsm) {
@@ -438,9 +549,11 @@ private struct NotificationList: View {
                                 SummarizeButton(droplet: droplet, id: "earlier", keys: history.map(\.key)) {
                                     history.map { "\($0.appName), \($0.headline): \($0.body)" }
                                 }
-                                Button("Clear") { droplet.clearHistory() }
-                                    .buttonStyle(DroppyWashPillButtonStyle(height: DroppyWashSize.row))
-                                    .help("Forget the notifications that left the phone")
+                                if !searching {
+                                    Button("Clear") { droplet.clearHistory() }
+                                        .buttonStyle(DroppyWashPillButtonStyle(height: DroppyWashSize.row))
+                                        .help("Forget the notifications that left the phone")
+                                }
                             }
                             .foregroundStyle(AdaptiveColors.notchSurfaceSecondaryText)
                             if let text = droplet.summary(for: "earlier", keys: history.map(\.key))?.text {
@@ -457,7 +570,7 @@ private struct NotificationList: View {
     }
 }
 
-/// A notification gone from the phone in the last day, to read again; its code can still be copied.
+/// A notification gone from the phone in the last day.
 private struct PastNotificationRow: View {
     @ObservedObject var droplet: GossipDroplet
     let past: PastNotification
@@ -476,12 +589,6 @@ private struct PastNotificationRow: View {
             }
             .lineLimit(1)
             Spacer(minLength: 0)
-            if let code = OTPCode.find(in: "\(past.title) \(past.body)") {
-                Button { droplet.copyCode(code) } label: { Image(systemName: "doc.on.doc") }
-                    .buttonStyle(DroppyWashCircleButtonStyle(diameter: DroppyWashSize.row))
-                    .help("Copy \(code)")
-                    .accessibilityLabel("Copy \(code)")
-            }
             Text(RelativeTime.short(Date(timeIntervalSince1970: past.date), now: now))
                 .font(.system(size: 10))
                 .monospacedDigit()
@@ -494,16 +601,31 @@ private struct PastNotificationRow: View {
     }
 }
 
-/// Hides a notification on the phone for a while, in Droppy's menu; it comes back on its own.
-struct SnoozeButton: View {
+struct NotificationOptions: View {
     @ObservedObject var droplet: GossipDroplet
     let notification: PhoneNotification
 
     var body: some View {
-        DropletOptionsButton("Snooze", systemImage: "moon.zzz") {
-            [(15, "For 15 minutes"), (60, "For 1 hour"), (240, "For 4 hours")].map { minutes, title in
+        DropletOptionsButton("Notification options") {
+            var items = [(15, "Snooze for 15 minutes"), (60, "Snooze for 1 hour"), (240, "Snooze for 4 hours")].map { minutes, title in
                 DropletLiquidMenuItem(title: title, systemImage: "clock") { droplet.snooze(notification, minutes: minutes) }
             }
+            let package = notification.appPackage
+            items += AppMode.allCases.map { mode in
+                DropletLiquidMenuItem(title: mode.rawValue, systemImage: mode.symbol, isSelected: droplet.mode(package) == mode,
+                                      beginsGroup: mode == .announce, groupTitle: mode == .announce ? notification.appName : nil) {
+                    droplet.setMode(mode, for: package)
+                }
+            }
+            items.append(DropletLiquidMenuItem(title: "Favorite app", systemImage: "star",
+                                               isSelected: droplet.favoriteApps.contains(package)) { droplet.toggleFavorite(package) })
+            if notification.hasReply, !notification.title.isEmpty, notification.otpCode == nil, !droplet.privatePreviews {
+                items.append(DropletLiquidMenuItem(title: "Prioritize \(notification.title)", systemImage: "person",
+                                                   isSelected: droplet.favoriteSenders.contains(notification.senderKey)) {
+                    droplet.toggleFavorite(notification.senderKey, sender: true)
+                })
+            }
+            return items
         }
         .droppyWashControlSize(DroppyWashSize.row)
     }
@@ -536,32 +658,37 @@ private struct NotificationRow: View {
             }
             .lineLimit(1)
             Spacer(minLength: 0)
-            // The time and the thumbnail at rest; the row's buttons under the pointer.
-            if hovering {
+            ZStack(alignment: .trailing) {
                 HStack(spacing: DroppySpacing.xs) {
                     if notification.hasReply {
                         Button { droplet.startReply(to: notification) } label: { Image(systemName: "arrowshape.turn.up.left") }
                             .help("Reply")
                             .accessibilityLabel("Reply to \(notification.headline)")
                     }
-                    SnoozeButton(droplet: droplet, notification: notification)
+                    NotificationOptions(droplet: droplet, notification: notification)
                     Button { droplet.dismiss(notification) } label: { Image(systemName: "xmark") }
                         .help("Dismiss on phone")
                         .accessibilityLabel("Dismiss \(notification.headline)")
                 }
                 .buttonStyle(DroppyWashCircleButtonStyle(diameter: DroppyWashSize.row))
-            } else {
-                if let picture = droplet.picture(for: notification) {
-                    Image(nsImage: picture).resizable().aspectRatio(contentMode: .fill)
-                        .frame(width: 26, height: 26)
-                        .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                .opacity(hovering ? 1 : 0)
+                .allowsHitTesting(hovering)
+                HStack(spacing: DroppySpacing.sm) {
+                    if let picture = droplet.picture(for: notification) {
+                        Image(nsImage: picture).resizable().aspectRatio(contentMode: .fill)
+                            .frame(width: 26, height: 26)
+                            .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                    }
+                    Text(RelativeTime.short(notification.date, now: now))
+                        .font(.system(size: 10))
+                        .monospacedDigit()
+                        .foregroundStyle(AdaptiveColors.notchSurfaceTertiaryText)
+                        .frame(minWidth: 24, alignment: .trailing)
                 }
-                Text(RelativeTime.short(notification.date, now: now))
-                    .font(.system(size: 10))
-                    .monospacedDigit()
-                    .foregroundStyle(AdaptiveColors.notchSurfaceTertiaryText)
-                    .frame(minWidth: 24, alignment: .trailing)
+                .opacity(hovering ? 0 : 1)
+                .allowsHitTesting(false)
             }
+            .animation(DroppyAnimation.notchOpen, value: hovering)
         }
         .padding(.horizontal, DroppySpacing.xs)
         .padding(.vertical, 3)
@@ -831,7 +958,27 @@ private struct PhoneOptions: View {
         items.append(DropletLiquidMenuItem(title: "Mirror the screen…", systemImage: "rectangle.on.rectangle",
                                            beginsGroup: true) { droplet.openInGossip("mirror") })
         items.append(DropletLiquidMenuItem(title: "Show files in Finder", systemImage: "folder") { droplet.showFilesInFinder() })
-        let recent = droplet.recentApps
+        if !droplet.transferHistory.isEmpty, !droplet.privatePreviews {
+            let history = droplet.transferHistory.map { transfer in
+                let retry = transfer.outgoing && transfer.state != "done" && droplet.bridgeVersion >= 2
+                let reveal = !transfer.outgoing && transfer.path != nil
+                let label = retry ? "\(transfer.status) · Retry" : transfer.status
+                return DropletLiquidMenuItem(title: "\(transfer.name) · \(label)",
+                                             systemImage: retry ? "arrow.clockwise" : transfer.outgoing ? "arrow.up.doc" : "arrow.down.doc",
+                                             isEnabled: reveal || droplet.canRetry(transfer)) {
+                    if retry { droplet.retry(transfer) }
+                    else if reveal { droplet.reveal(transfer) }
+                }
+            }
+            items.append(DropletLiquidMenuItem(title: "Recent transfers", systemImage: "clock.arrow.circlepath", children: history))
+        }
+        items.append(DropletLiquidMenuItem(title: "Hide previews", systemImage: "eye.slash",
+                                           isSelected: droplet.manualPrivacy) { droplet.setPrivacy(manual: !droplet.manualPrivacy) })
+        let favorites = droplet.favoriteApps
+        for (index, app) in (droplet.phoneApps ?? []).filter({ favorites.contains($0.package) }).enumerated() {
+            items.append(item(app, beginsGroup: index == 0, groupTitle: index == 0 ? "Favorites" : nil))
+        }
+        let recent = droplet.recentApps.filter { !favorites.contains($0.package) }
         for (index, app) in recent.enumerated() {
             items.append(item(app, beginsGroup: index == 0, groupTitle: index == 0 ? "Recent" : nil))
         }
@@ -855,10 +1002,6 @@ private struct PhoneOptions: View {
 struct GossipSettings: View {
     @ObservedObject var droplet: GossipDroplet
 
-    enum AppMode: String, CaseIterable, Hashable {
-        case announce = "Announce", show = "Show only", hide = "Hidden"
-    }
-
     var body: some View {
         DropletSettingsPane {
             DropletSettingsCard {
@@ -873,6 +1016,13 @@ struct GossipSettings: View {
                     isOn: Binding(get: { droplet.announcesNotifications },
                                   set: { droplet.setPreference($0, forKey: "announce") })
                 )
+                DropletToggleRow(title: "Hide previews", subtitle: "Open an item to read it.",
+                                 isOn: Binding(get: { droplet.manualPrivacy }, set: { droplet.setPrivacy(manual: $0) }))
+                DropletToggleRow(title: "Hide previews while sharing",
+                                 subtitle: droplet.bridgeVersion < 2 ? "Requires the updated Gossip app on this Mac." : "Detects mirrored displays and supported sharing indicators.",
+                                 isOn: Binding(get: { droplet.autoPrivacy }, set: { droplet.setPrivacy(automatic: $0) }))
+                DropletToggleRow(title: "Quiet apps running on this Mac", subtitle: "Keeps their alerts in the shelf unless marked as favorites.",
+                                 isOn: Binding(get: { droplet.quietMacApps }, set: { droplet.setPreference($0, forKey: "quietMacApps") }))
                 DropletControlRow(title: pauseTitle) {
                     if droplet.announcementsPausedUntil != nil {
                         Button("Resume") { droplet.pauseAnnouncements(for: nil) }
@@ -913,21 +1063,10 @@ struct GossipSettings: View {
                 settingsSectionHeader("Apps")
             } content: {
                 DropletSettingsCard {
-                    // Only the apps that do not announce; the rest are switched on the apps page.
+                    // Keep exceptions in reach; the complete list lives on the apps page.
                     ForEach(droplet.appExceptions, id: \.self) { package in
                         SettingsAppRow(icon: droplet.appIcons[package], name: droplet.appName(package)) {
-                            DropletLiquidMenuPicker(droplet.appName(package), selection: mode(for: package), options: [
-                                SettingsPickerOption(id: AppMode.show, title: AppMode.show.rawValue, icon: "eye.fill"),
-                                SettingsPickerOption(id: AppMode.hide, title: AppMode.hide.rawValue, icon: "eye.slash.fill"),
-                            ])
-                            .fixedSize()
-                            Button { mode(for: package).wrappedValue = .announce } label: {
-                                Image(systemName: "minus.circle.fill").font(.system(size: 14))
-                            }
-                            .buttonStyle(.plain)
-                            .foregroundStyle(.secondary)
-                            .help("Announce again")
-                            .accessibilityLabel("Announce \(droplet.appName(package)) again")
+                            AppControls(droplet: droplet, package: package)
                         }
                     }
                     DropletSettingsPageLink("Phone apps", subtitle: appsSummary, page: AppsPage.id) {
@@ -969,13 +1108,4 @@ struct GossipSettings: View {
         return morning.timeIntervalSinceNow
     }
 
-    private func mode(for package: String) -> Binding<AppMode> {
-        Binding(
-            get: { droplet.isHidden(package) ? .hide : droplet.isMuted(package) ? .show : .announce },
-            set: { mode in
-                droplet.setHidden(package, mode == .hide)
-                droplet.setMuted(package, mode != .announce)
-            }
-        )
-    }
 }

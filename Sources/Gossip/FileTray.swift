@@ -15,12 +15,13 @@ extension GossipDroplet: FileTrayActionProviding {
     /// Runs until the phone has every file, so the orb shows the real progress.
     public func performFileTrayAction(_ actionID: String, context: DropletFileTrayActionContext) async -> DropletFileTrayActionOutcome {
         guard let phone, phone.online else { return .failed("No phone is connected to Gossip.") }
+        guard context.files.count <= Self.maxFilesPerDrop else { return .failed("Send up to \(Self.maxFilesPerDrop) files at once.") }
         let earlier = Set(transfers.map(\.id))
         guard receiveDrop(context.files.isEmpty ? context.links.map(\.url) : context.files) else {
             return .failed("Only files and web links can go to the phone.")
         }
         guard !context.files.isEmpty else { return .completed(message: "Opened on \(phone.name)") }
-        var sent = SentFiles(count: min(Self.maxFilesPerDrop, context.files.filter(Self.isRegularFile).count))
+        var sent = SentFiles(count: context.files.count)
         var lastNews = Date()
         context.reportProgress(0, sent.status)
         // The phone has two minutes to accept; past that with no news, Gossip could not send it at all.

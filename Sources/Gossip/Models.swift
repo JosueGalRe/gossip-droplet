@@ -114,9 +114,19 @@ struct PhoneNotification: Decodable, Equatable {
     var links: [String]? = nil
 
     var key: String { "\(deviceId)|\(id)" }
+    var senderKey: String { "\(deviceId)|\(appPackage)|\(title)" }
     var date: Date { Date(timeIntervalSince1970: TimeInterval(timestamp) / 1000) }
     var headline: String { title.isEmpty ? appName : title }
     var otpCode: String? { OTPCode.find(in: "\(title) \(body)") }
+    var privatePreview: PhoneNotification {
+        PhoneNotification(deviceId: deviceId, id: id, appPackage: appPackage, appName: appName, title: appName,
+                          body: "Preview hidden", iconBase64: iconBase64, hasReply: false, timestamp: timestamp,
+                          replay: replay, live: live)
+    }
+
+    func matches(_ query: String) -> Bool {
+        query.isEmpty || [appName, title, body].contains { $0.localizedCaseInsensitiveContains(query) }
+    }
     /// The first link worth opening on this Mac: `http` or `https` with a host, nothing else the phone sends.
     var link: URL? {
         links?.lazy.compactMap(URL.init(string:))
@@ -239,6 +249,7 @@ struct ChatMessage: Decodable, Equatable, Identifiable {
     let body: String
     let sending: Bool
     let failed: Bool
+    let unconfirmed: Bool?
 }
 
 /// Something copied on the phone, from Gossip's clipboard history on this Mac. `text` is cut to 500 characters; copying
@@ -312,6 +323,7 @@ struct FileTransfer: Decodable, Equatable, Identifiable {
 
     var id: String { transferId }
     var isFinished: Bool { ["done", "failed", "rejected", "cancelled"].contains(state) }
+    var expiresAt: Date { updated.addingTimeInterval(outgoing || state != "done" ? 30 : 600) }
     var fraction: Double { size > 0 ? min(1, max(0, Double(bytes) / Double(size))) : 1 }
 
     private enum CodingKeys: String, CodingKey { case transferId, deviceId, name, size, outgoing, state, bytes, path }
@@ -342,9 +354,7 @@ struct FileOffer: Decodable, Equatable, Identifiable {
 extension GossipDroplet {
     /// The transfers worth a row: finished outgoing ones for half a minute, received files for ten, the rest while they run.
     nonisolated static func keepTransfer(_ transfer: FileTransfer, now: Date) -> Bool {
-        guard transfer.isFinished else { return true }
-        let age = now.timeIntervalSince(transfer.updated)
-        return transfer.outgoing || transfer.state != "done" ? age < 30 : age < 600
+        !transfer.isFinished || transfer.expiresAt > now
     }
 }
 
