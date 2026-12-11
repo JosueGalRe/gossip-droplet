@@ -1185,20 +1185,24 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
 
     /// Every app the settings can name: the phone's launchable ones, and those without a launcher icon (system apps)
     /// that have shown a notification.
-    var allApps: [(package: String, name: String)] {
+    private var appNames: [String: String] {
         var names = knownApps
         for app in phoneApps ?? [] { names[app.package] = app.label }
-        return names.map { (package: $0.key, name: $0.value) }
+        return names
+    }
+
+    var allApps: [(package: String, name: String)] {
+        appNames.map { (package: $0.key, name: $0.value) }
             .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
     }
 
-    func appName(_ package: String) -> String {
-        phoneApps?.first { $0.package == package }?.label ?? knownApps[package] ?? package
-    }
-
     /// The apps that do not announce: quiet in the widget only, or hidden from it too. Every other app announces.
-    var appExceptions: [String] {
-        mutedApps.union(hiddenApps).sorted { appName($0).localizedCaseInsensitiveCompare(appName($1)) == .orderedAscending }
+    var appExceptions: [(package: String, name: String)] {
+        let packages = mutedApps.union(hiddenApps)
+        guard !packages.isEmpty else { return [] }
+        let names = appNames
+        return packages.map { (package: $0, name: names[$0] ?? $0) }
+            .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
     }
 
     var mutedApps: Set<String> {

@@ -14,12 +14,14 @@ enum AppMode: String, CaseIterable {
     }
 }
 
-struct AppControls: View {
-    @ObservedObject var droplet: GossipDroplet
+private struct AppControls: View {
+    let droplet: GossipDroplet
     let package: String
+    let name: String
+    let favorite: Bool
+    let mode: AppMode
 
     var body: some View {
-        let favorite = droplet.favoriteApps.contains(package)
         Button { droplet.toggleFavorite(package) } label: {
             Image(systemName: favorite ? "star.fill" : "star")
                 .symbolVariant(.none)
@@ -28,8 +30,8 @@ struct AppControls: View {
         .buttonStyle(.borderless)
         .accessibilityLabel(favorite ? "Remove favorite" : "Prioritize app")
         .help("Show first in notifications and phone apps")
-        DropletLiquidMenuPicker(droplet.appName(package), selection: Binding(
-            get: { droplet.mode(package) }, set: { droplet.setMode($0, for: package) }),
+        DropletLiquidMenuPicker(name, selection: Binding(
+            get: { mode }, set: { droplet.setMode($0, for: package) }),
             options: AppMode.allCases.map { SettingsPickerOption(id: $0, title: $0.rawValue, icon: $0.symbol) })
             .fixedSize()
     }
@@ -53,11 +55,7 @@ struct AppsPage: View {
                             if droplet.phone != nil { ProgressView().controlSize(.small) }
                         }
                     }
-                    ForEach(shown, id: \.package) { app in
-                        SettingsAppRow(icon: droplet.appIcons[app.package], name: app.name) {
-                            AppControls(droplet: droplet, package: app.package)
-                        }
-                    }
+                    SettingsAppRows(droplet: droplet, apps: shown)
                 }
             }
         }
@@ -80,18 +78,34 @@ struct AppsPage: View {
     }
 }
 
-/// An app in a settings card: its icon and name, then its controls.
-struct SettingsAppRow<Accessory: View>: View {
-    let icon: NSImage?
+/// A grouped Form otherwise mounts a menu for every app, even far outside the viewport.
+struct SettingsAppRows: View {
+    let droplet: GossipDroplet
+    let apps: [(package: String, name: String)]
+
+    var body: some View {
+        if !apps.isEmpty {
+            LazyVStack(spacing: DroppySpacing.xl) {
+                ForEach(apps, id: \.package) { app in
+                    SettingsAppRow(droplet: droplet, package: app.package, name: app.name)
+                }
+            }
+        }
+    }
+}
+
+private struct SettingsAppRow: View {
+    @ObservedObject var droplet: GossipDroplet
+    let package: String
     let name: String
-    @ViewBuilder let accessory: () -> Accessory
 
     var body: some View {
         HStack(spacing: DroppySpacing.smd) {
-            SettingsAppIcon(image: icon)
+            SettingsAppIcon(image: droplet.appIcons[package])
             Text(name).lineLimit(1)
             Spacer(minLength: DroppySpacing.sm)
-            accessory()
+            AppControls(droplet: droplet, package: package, name: name,
+                        favorite: droplet.favoriteApps.contains(package), mode: droplet.mode(package))
         }
     }
 }

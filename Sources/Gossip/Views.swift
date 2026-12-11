@@ -1069,12 +1069,9 @@ struct GossipSettings: View {
             } content: {
                 DropletSettingsCard {
                     // Keep exceptions in reach; the complete list lives on the apps page.
-                    ForEach(droplet.appExceptions, id: \.self) { package in
-                        SettingsAppRow(icon: droplet.appIcons[package], name: droplet.appName(package)) {
-                            AppControls(droplet: droplet, package: package)
-                        }
-                    }
-                    DropletSettingsPageLink("Phone apps", subtitle: appsSummary, page: AppsPage.id) {
+                    let exceptions = droplet.appExceptions
+                    SettingsAppRows(droplet: droplet, apps: exceptions)
+                    DropletSettingsPageLink("Phone apps", subtitle: appsSummary(exceptions.count), page: AppsPage.id) {
                         Image(systemName: "app.badge")
                             .font(.system(size: 14, weight: .medium))
                             .foregroundStyle(.white)
@@ -1094,9 +1091,9 @@ struct GossipSettings: View {
         .onDisappear { droplet.appsVisible(false) }
     }
 
-    private var appsSummary: String {
+    private func appsSummary(_ count: Int) -> String {
         let hidden = droplet.hiddenApps.count
-        let quiet = droplet.appExceptions.count - hidden
+        let quiet = count - hidden
         guard quiet + hidden > 0 else { return "Every app announces. Turn off the ones that should stay quiet." }
         return [quiet > 0 ? "\(quiet) quiet" : nil, hidden > 0 ? "\(hidden) hidden" : nil]
             .compactMap { $0 }.joined(separator: ", ") + "; the rest announce."
