@@ -1615,7 +1615,7 @@ extension GossipDroplet {
         }
         droplet.threads = [
             MessageThread(id: "t1", phoneId: "pixel", title: "Ana", address: "+50370000001", snippet: "¿Llegas a las 7?",
-                          date: today - 60, outgoing: false, unread: 1),
+                          date: today - 60, outgoing: false, unread: droplet.page == .messages ? 100 : 1),
             MessageThread(id: "t2", phoneId: "pixel", title: "Banco", address: "2222", snippet: "Tu código es 482913",
                           date: today - 7200, outgoing: false, unread: 0),
             MessageThread(id: "t3", phoneId: "pixel", title: "Carlos", address: "+50370000002", snippet: "Va, nos vemos",

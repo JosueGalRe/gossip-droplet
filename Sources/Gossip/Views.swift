@@ -393,20 +393,23 @@ private struct PageSwitch: View {
     }
 
     private func segment(_ page: GossipDroplet.Page, symbol: String, label: String, count: Int = 0) -> some View {
-        Button { droplet.select(page) } label: { Image(systemName: symbol) }
+        let wide = count > 9
+        return Button { droplet.select(page) } label: { Image(systemName: symbol).offset(y: wide ? 3 : 0) }
             .buttonStyle(DroppyWashChoiceButtonStyle(isSelected: droplet.page == page, accent: AdaptiveColors.selectionBlueAuto, isIconOnly: true))
             .overlay(alignment: .topTrailing) {
                 if count > 0 {
                     Text(count > 99 ? "99+" : "\(count)")
                         .font(.system(size: 9, weight: .bold)).monospacedDigit()
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 3).frame(minWidth: 13, minHeight: 13)
+                        .fixedSize()
+                        .foregroundStyle(page == .messages ? AdaptiveColors.selectionForegroundAuto : .white)
+                        .padding(.horizontal, 3).frame(minWidth: 13, minHeight: wide ? 11 : 13)
                         .background(page == .messages ? AdaptiveColors.selectionBlueAuto : Color(white: 0.26), in: Capsule())
-                        .offset(x: 3, y: -2)
+                        .offset(x: wide ? 4 : 3, y: -2)
                         .allowsHitTesting(false)
                         .transition(DroppyTransition.element)
                 }
             }
+            .animation(DroppyAnimation.notchOpen, value: wide)
             .help(label)
             .accessibilityLabel(label)
             .accessibilityValue("\(count)")
