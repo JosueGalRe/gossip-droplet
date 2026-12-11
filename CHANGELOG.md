@@ -1,6 +1,6 @@
 # Changelog
 
-## [1.5.0] - 2026-12-08
+## [1.5.0] - 2026-12-11
 
 - Added the phone to Thunderstorm: its contacts to text, call or copy, its apps to open on this Mac, and commands that ring it, copy its latest login code, show its messages or files and mirror its screen.
 - Added Command Center tiles: the phone's battery, which opens the phone's menu, and switches for ringing, Do Not Disturb and the hotspot.
