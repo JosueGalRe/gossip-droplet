@@ -1075,6 +1075,19 @@ struct GossipSettings: View {
             }
 
             DropletSettingsSection {
+                settingsSectionHeader("Automations")
+            } content: {
+                DropletSettingsCard {
+                    DropletToggleRow(title: "Hide previews when away", subtitle: "Hides content unless Bluetooth sees the phone nearby.",
+                                     isOn: automation(.hideAway))
+                    DropletToggleRow(title: "Quiet notifications nearby", subtitle: "Keeps notifications in the shelf while the phone is in Bluetooth range.",
+                                     isOn: automation(.quietNearby))
+                    DropletToggleRow(title: "Connection alerts", subtitle: "Announces connections and disconnections that last at least 8 seconds.",
+                                     isOn: automation(.connectionAlerts))
+                }
+            }
+
+            DropletSettingsSection {
                 settingsSectionHeader("Apps")
             } content: {
                 DropletSettingsCard {
@@ -1099,6 +1112,10 @@ struct GossipSettings: View {
         }
         .onAppear { droplet.appsVisible(true) }
         .onDisappear { droplet.appsVisible(false) }
+    }
+
+    private func automation(_ rule: GossipDroplet.Automation) -> Binding<Bool> {
+        Binding(get: { droplet.enabled(rule) }, set: { droplet.setAutomation(rule, $0) })
     }
 
     private func appsSummary(_ count: Int) -> String {

@@ -59,7 +59,7 @@ struct GossipDevice: Decodable, Equatable, Identifiable {
         }
     }
 
-    var isPhone: Bool { type != "mac" }
+    var isPhone: Bool { type == "android-phone" }
 }
 
 /// One of a notification's own buttons ("Mark as read", "Archive", "Answer"), by its index on the phone.

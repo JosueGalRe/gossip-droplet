@@ -67,7 +67,57 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
     @Published private(set) var sharing = false
     var autoPrivacy: Bool { host?.preferences.value(forKey: "autoPrivacy", default: true) ?? true }
     var manualPrivacy: Bool { host?.preferences.value(forKey: "manualPrivacy", default: false) ?? false }
-    var privatePreviews: Bool { manualPrivacy || (autoPrivacy && sharing) }
+    enum Automation: String {
+        case hideAway, quietNearby, connectionAlerts
+    }
+    private var connectionAlerts: [String: Task<Void, Never>] = [:]
+
+    func enabled(_ rule: Automation) -> Bool {
+        host?.preferences.value(forKey: rule.rawValue, default: false) ?? false
+    }
+
+    func setAutomation(_ rule: Automation, _ value: Bool) {
+        let wasPrivate = privatePreviews
+        setPreference(value, forKey: rule.rawValue)
+        if rule == .connectionAlerts, !value { cancelConnectionAlerts() }
+        if wasPrivate != privatePreviews { privacyChanged() }
+        quietNearbyHUD()
+    }
+
+    private func quietNearbyHUD() {
+        if let hudNotification, enabled(.quietNearby),
+           devices.contains(where: { $0.id == hudNotification.deviceId && $0.near == true }) { closeHUD() }
+    }
+
+    private func cancelConnectionAlerts() {
+        connectionAlerts.values.forEach { $0.cancel() }
+        connectionAlerts = [:]
+    }
+
+    private func connectionChanges(from previous: [GossipDevice]) {
+        guard enabled(.connectionAlerts) else { return }
+        for old in previous where old.isPhone {
+            guard let next = devices.first(where: { $0.id == old.id }) else {
+                connectionAlerts.removeValue(forKey: old.id)?.cancel()
+                continue
+            }
+            guard next.online != old.online else { continue }
+            // A second edge inside the grace period is a network handoff, not a disconnect.
+            if let pending = connectionAlerts.removeValue(forKey: old.id) {
+                pending.cancel()
+                continue
+            }
+            connectionAlerts[old.id] = Task { [weak self] in
+                do { try await Task.sleep(for: .seconds(8)) } catch { return }
+                guard let self else { return }
+                self.connectionAlerts[old.id] = nil
+                self.postBanner("gossip.connection.\(old.id)", title: next.online ? "Phone connected" : "Phone disconnected",
+                                body: self.privatePreviews ? nil : next.name, symbol: next.online ? "iphone" : "iphone.slash")
+            }
+        }
+    }
+
+    var privatePreviews: Bool { manualPrivacy || (autoPrivacy && sharing) || (enabled(.hideAway) && phone?.near != true) }
 
     func setPrivacy(manual: Bool? = nil, automatic: Bool? = nil) {
         let wasPrivate = privatePreviews
@@ -219,6 +269,7 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
     }
 
     public func deactivate() {
+        cancelConnectionAlerts()
         expireTransfers?.cancel()
         expireTransfers = nil
         sendTimeouts.values.forEach { $0.cancel() }
@@ -251,6 +302,7 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
             return
         }
         appsRequested = false
+        cancelConnectionAlerts()
         bridgeVersion = 1
         closeHUD()
         host?.hud.dismiss(id: Self.callHUDID)
@@ -336,10 +388,13 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
         switch kind.type {
         case "state":
             guard let state = try? decoder.decode(State.self, from: line) else { return }
+            let wasPrivate = privatePreviews
+            let previous = devices
             devices = state.devices
+            connectionChanges(from: previous)
+            quietNearbyHUD()
             ringing = Set(state.ringing ?? [])
             bridgeVersion = state.bridgeVersion ?? 1
-            let wasPrivate = privatePreviews
             sharing = state.sharing ?? false
             if privatePreviews != wasPrivate { privacyChanged() }
             // The phone's apps once per connection, for "Open on Mac" and the app menu; Gossip has them cached.
@@ -1377,6 +1432,7 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
     private func announce(_ notification: PhoneNotification) {
         guard host != nil, showsNotifications, announcesNotifications, announcementsPausedUntil == nil,
               !isMuted(notification.appPackage), !isHidden(notification.appPackage) else { return }
+        if enabled(.quietNearby), devices.contains(where: { $0.id == notification.deviceId && $0.near == true }) { return }
         if quietMacApps, !favoriteApps.contains(notification.appPackage), !favoriteSenders.contains(notification.senderKey),
            let app = MacCounterpart.app(package: notification.appPackage, name: notification.appName),
            NSWorkspace.shared.runningApplications.contains(where: { $0.bundleURL == app }) { return }
@@ -1570,7 +1626,7 @@ extension GossipDroplet {
                 + "Diego dijo que traía las bocinas pero no confirmó. Si no, uso las mías. También falta definir quién "
                 + "trae comida, yo puedo pasar por pupusas de camino si me dicen cuántas."
             : "🔗 Bill Fanter on Instagram (www.instagram.com/reel/DQx4abcdEfGhIjk/?igsh=MTRmZ2x0)"
-        droplet.devices = [GossipDevice(id: "pixel", name: "Pixel 9 Pro XL", type: "androidPhone", online: true,
+        droplet.devices = [GossipDevice(id: "pixel", name: "Pixel 9 Pro XL", type: "android-phone", online: true,
                                         battery: .init(level: 64, charging: false), dnd: true,
                                         hotspot: .init(enabled: false, ssid: nil), near: true, lockOnLeave: false,
                                         network: .init(transport: "wifi", level: 3))]

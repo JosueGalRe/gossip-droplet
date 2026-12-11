@@ -1,8 +1,37 @@
+import DroppyKit
+import DroppyKitHarness
 import Foundation
 import Testing
 @testable import Gossip
 
 struct AppChatsTests {
+    @Test @MainActor func nearbyQuietModeAndPrivacyFollowThePhoneNotOtherPeers() throws {
+        let model = GossipDroplet.sample()
+        let recorder = HarnessRecorder()
+        recorder.grantedCapabilities = [.hud]
+        try model.activate(host: .harness(dropletID: GossipDroplet.id, recorder: recorder))
+        defer { model.deactivate() }
+        func presence(_ near: Bool) {
+            model.handle(Data(#"{"type":"state","devices":[{"id":"pc","name":"PC","type":"windows","online":true},{"id":"pixel","name":"Phone","type":"android-phone","online":true,"near":\#(near)}]}"#.utf8))
+        }
+        presence(true)
+        #expect(model.phone?.id == "pixel" && !model.privatePreviews)
+        #expect(recorder.currentHUD != nil)
+        model.setAutomation(.quietNearby, true)
+        #expect(recorder.currentHUD == nil)
+        model.setAutomation(.hideAway, true)
+        let first = try #require(model.notifications.first)
+        model.open(first)
+        model.replyText = "draft"
+        presence(false)
+        #expect(model.privatePreviews && model.focusedNotification == nil)
+        #expect(model.previews.allSatisfy { $0.body == "Preview hidden" })
+        presence(true)
+        #expect(!model.privatePreviews)
+        model.open(first)
+        #expect(model.replyText == "draft")
+    }
+
     @Test @MainActor func removedChatReopensOnlyForTheSameConversation() throws {
         let model = GossipDroplet.sample()
         func receive(_ key: String, chat: String) {

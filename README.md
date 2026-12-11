@@ -22,6 +22,8 @@ you're doing.
   The app icon opens the corresponding Slack, Discord or Telegram conversation when Android supplies a supported
   destination, otherwise the Mac app. The window icon mirrors the phone app. Recent messages stay in memory
   (40 per conversation, up to 50 conversations); dismissed chats are read-only under Earlier. Clear removes this history.
+- **Automations:** in Gossip's Droppy settings, hide previews away from Bluetooth range, silence notification cards
+  nearby, or get alerts after eight seconds disconnected or reconnected. Each rule starts off.
 - **Private previews:** switch on Hide previews from the phone menu or battery popover before presenting.
   Automatic detection checks display mirroring and visible sharing indicators every two seconds. Some apps and macOS
   privacy settings hide these indicators. Opening a message or notification explicitly reveals its contents.
