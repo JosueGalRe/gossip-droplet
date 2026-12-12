@@ -17,6 +17,8 @@ Use the scroll-body-shell pattern for app conversations: keep the chat title and
 ## 5. Components
 The battery opens status. PageSwitch owns inbox counts. Home fits whole 36 pt rows with DroppySpacing.xs gaps: reserve space for calls and offers, then one message before transfers, live updates and music. PhoneSearch stays above results. Use row wash controls and Liquid menus for actions.
 
+Phone status prefers a 248 pt popover with `DroppySpacing.md` insets and group gaps. Keep the name and charge together, then [cluster](https://github.com/changeroa/StyleGallery/blob/main/patterns/in-line-grouping/cluster.md) the available connection details without scrolling. Keep the privacy switch above the optional location so it stays put. Explain when sharing or proximity hides previews automatically. Maps is the primary action. Forgetting a location uses a separate icon button with confirmation.
+
 Keep all four glyphs centered regardless of count. Align badges 5 pt above the buttons, reserving the same clearance in paired rows. Keep counts on one line through `99+`: a 13 pt disc for a single digit, an 11 pt capsule for wider counts. Pair the SMS highlight with `selectionForegroundAuto` for Droppy's light and dark accents.
 
 ## 6. Interaction

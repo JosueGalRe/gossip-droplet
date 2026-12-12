@@ -21,6 +21,7 @@ struct BatteryLabel: View {
     let battery: GossipDevice.Battery
 
     var body: some View {
+        let status = battery.charging ? "Charging" : "On battery"
         HStack(spacing: DroppySpacing.xs) {
             Image(systemName: BatterySymbol.name(level: battery.level, charging: battery.charging))
                 .font(.system(size: 12, weight: .medium))
@@ -29,6 +30,9 @@ struct BatteryLabel: View {
                 .font(.system(size: 12, weight: .medium))
                 .monospacedDigit()
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(battery.level)%, \(status)")
+        .help(status)
     }
 
     private var isLow: Bool { battery.level <= LowBatteryLatch.threshold && !battery.charging }
@@ -185,7 +189,7 @@ struct ConnectionGate<Content: View>: View {
             VStack(alignment: .leading, spacing: DroppySpacing.sm) {
                 Message(text: "Phone offline · Waiting to reconnect…")
                 if !droplet.privatePreviews, let fix = phone.location, fix.mapsURL != nil {
-                    LocationButton(droplet: droplet, device: phone.id, fix: fix)
+                    LastLocationView(droplet: droplet, device: phone.id, fix: fix)
                 }
             }
         } else {
@@ -194,19 +198,108 @@ struct ConnectionGate<Content: View>: View {
     }
 }
 
-private struct LocationButton: View {
+private struct LastLocationView: View {
     let droplet: GossipDroplet
     let device: String
     let fix: GossipDevice.LastLocation
+    var inPopover = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: DroppySpacing.xs) {
-            Text("Last location · ±\(fix.accuracy) m").font(.system(size: 12, weight: .semibold))
-            Text(fix.date.formatted(date: .abbreviated, time: .shortened))
+        let accuracy = fix.accuracy >= 1000 ? "\((Double(fix.accuracy) / 1000).formatted()) km" : "\(fix.accuracy) m"
+        VStack(alignment: .leading, spacing: inPopover ? DroppySpacing.sm : DroppySpacing.xs) {
+            HStack(spacing: DroppySpacing.sm) {
+                VStack(alignment: .leading, spacing: DroppySpacing.xs) {
+                    HStack(spacing: DroppySpacing.xsm) {
+                        Text("Last location").font(.system(size: 12, weight: .semibold))
+                        Text("±\(accuracy)").monospacedDigit()
+                            .foregroundStyle(AdaptiveColors.notchSurfaceSecondaryText)
+                    }
+                    Text(fix.date.formatted(date: .abbreviated, time: .shortened))
+                        .foregroundStyle(AdaptiveColors.notchSurfaceSecondaryText)
+                }
                 .font(.system(size: 11))
-                .foregroundStyle(AdaptiveColors.notchSurfaceSecondaryText)
-            Button("Open in Maps") { droplet.openLocation(device) }
-                .buttonStyle(DroppyWashPillButtonStyle(height: DroppyWashSize.row))
+                if inPopover {
+                    Spacer(minLength: 0)
+                    Button("Forget location", systemImage: "trash") {
+                        Task { await forgetLocation() }
+                    }
+                    .labelStyle(.iconOnly)
+                    .buttonStyle(DroppyWashCircleButtonStyle(diameter: DroppyWashSize.row))
+                    .help("Forget location")
+                }
+            }
+            Button("Open in Maps", systemImage: "map") { droplet.openLocation(device) }
+                .buttonStyle(DroppyWashPillButtonStyle(height: DroppyWashSize.row, tone: .accent(AdaptiveColors.selectionBlueAuto),
+                                                       fillsWidth: inPopover, usesAdaptiveForegrounds: false))
+        }
+    }
+
+    private func forgetLocation() async {
+        guard await DropletConfirmationDialog.confirm(
+            title: "Forget last location?",
+            message: "This removes the saved location from this Mac. Turn off sharing on the phone to stop updates.",
+            confirmTitle: "Forget", symbol: "location.slash", isDestructive: true
+        ) else { return }
+        droplet.clearLocation(device)
+    }
+}
+
+private struct PhoneStatus: View {
+    @ObservedObject var droplet: GossipDroplet
+
+    var body: some View {
+        if let phone = droplet.phone {
+            VStack(alignment: .leading, spacing: DroppySpacing.md) {
+                VStack(alignment: .leading, spacing: DroppySpacing.xsm) {
+                    HStack(spacing: DroppySpacing.sm) {
+                        Text(phone.name)
+                            .font(.system(size: 13, weight: .semibold))
+                            .lineLimit(1)
+                            .help(phone.name)
+                        Spacer(minLength: 0)
+                        if let battery = phone.battery {
+                            BatteryLabel(battery: battery).fixedSize()
+                        }
+                    }
+                    HStack(spacing: DroppySpacing.md) {
+                        ConnectionLabel(phone: phone)
+                        if let network = phone.network {
+                            HStack(spacing: DroppySpacing.xs) {
+                                Image(systemName: network.symbol, variableValue: network.fraction)
+                                    .accessibilityHidden(true)
+                                Text(network.label)
+                            }
+                        }
+                        if phone.near == true { Label("Nearby", systemImage: "dot.radiowaves.left.and.right") }
+                    }
+                    .font(.system(size: 11))
+                    .foregroundStyle(AdaptiveColors.notchSurfaceSecondaryText)
+                }
+                privacy
+                if !droplet.privatePreviews, let fix = phone.location, fix.mapsURL != nil {
+                    LastLocationView(droplet: droplet, device: phone.id, fix: fix, inPopover: true)
+                }
+            }
+            .padding(DroppySpacing.md)
+            .frame(idealWidth: 248, maxWidth: 248, alignment: .leading)
+        }
+    }
+
+    private var privacy: some View {
+        let automatic = droplet.privatePreviews && !droplet.manualPrivacy
+        return VStack(alignment: .leading, spacing: DroppySpacing.xs) {
+            Toggle(isOn: Binding(get: { droplet.manualPrivacy }, set: { droplet.setPrivacy(manual: $0) })) {
+                Label(automatic ? "Keep previews hidden" : "Hide previews", systemImage: "eye.slash")
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .toggleStyle(.switch)
+            .controlSize(.small)
+            .font(.system(size: 12))
+            if automatic {
+                Text(droplet.autoPrivacy && droplet.sharing ? "Hidden while sharing your screen" : "Hidden outside Bluetooth range")
+                    .font(.system(size: 11))
+                    .foregroundStyle(AdaptiveColors.notchSurfaceSecondaryText)
+            }
         }
     }
 }
@@ -309,41 +402,7 @@ struct PhoneWidget: View {
         .help("Phone status")
         .disabled(droplet.phone == nil)
         .dropletPopover(isPresented: $showingStatus) {
-            if let phone = droplet.phone {
-                VStack(alignment: .leading, spacing: DroppySpacing.sm) {
-                    Text(phone.name).font(.headline)
-                    ConnectionLabel(phone: phone)
-                    if let battery = phone.battery {
-                        HStack {
-                            BatteryLabel(battery: battery)
-                            Text(battery.charging ? "Charging" : "On battery")
-                        }
-                    }
-                    if let network = phone.network {
-                        Label(network.label, systemImage: network.symbol)
-                    }
-                    if phone.near == true { Label("Nearby", systemImage: "dot.radiowaves.left.and.right") }
-                    if !droplet.privatePreviews, let fix = phone.location, fix.mapsURL != nil {
-                        LocationButton(droplet: droplet, device: phone.id, fix: fix)
-                        Button("Forget location") {
-                            Task {
-                                if await DropletConfirmationDialog.confirm(title: "Forget last location?",
-                                    message: "This removes the saved location from this Mac. Turn off sharing on the phone to stop updates.",
-                                    confirmTitle: "Forget", symbol: "location.slash") {
-                                    droplet.clearLocation(phone.id)
-                                }
-                            }
-                        }
-                        .buttonStyle(DroppyWashPillButtonStyle(height: DroppyWashSize.row))
-                    }
-                    Button(droplet.manualPrivacy ? "Turn off manual privacy" : "Hide previews") {
-                        droplet.setPrivacy(manual: !droplet.manualPrivacy)
-                    }
-                    .buttonStyle(DroppyWashPillButtonStyle(height: DroppyWashSize.row))
-                }
-                .padding(.horizontal, DroppySpacing.md)
-                .padding(.vertical, DroppySpacing.sm)
-            }
+            PhoneStatus(droplet: droplet)
         }
     }
 
