@@ -2,7 +2,7 @@
 
 ## [1.9.0] - 2026-12-12
 
-- Put phone controls and apps in the battery popover so they're available when Phone shares a row with other widgets.
+- Added the ••• menu to the battery popover for quick access to phone controls and apps in compact layouts.
 - Grouped battery and connection details, explained when previews are hidden automatically, and made Open in Maps the primary location action.
 - Added recent conversation bubbles, replies and native chat links when the phone supplies the destination.
 - Added optional Bluetooth privacy, nearby quiet mode and connection alerts.
