@@ -1,7 +1,7 @@
 import DroppyKit
 import Foundation
 import Testing
-@testable import Gossip
+@testable import Mando
 
 struct HomeRowTests {
     @Test func keepsMessagesAheadOfMusicAndNeverSplitsARow() {
@@ -21,16 +21,16 @@ struct ContinuityTests {
         let mando = URL(fileURLWithPath: "/Applications/Mando.app")
         let gossip = URL(fileURLWithPath: "/Applications/Gossip.app")
         var installed = ["io.github.josuegalre.mando": mando, "dev.vmd1.gossip.Gossip": gossip]
-        let players = GossipDroplet.sample().mediaPlayerDescriptor.bundleIdentifiers
+        let players = MandoDroplet.sample().mediaPlayerDescriptor.bundleIdentifiers
         #expect(Set(players) == Set(installed.keys))
-        #expect(GossipDroplet.macAppURL { installed[$0] } == mando)
+        #expect(MandoDroplet.macAppURL { installed[$0] } == mando)
         installed.removeValue(forKey: "io.github.josuegalre.mando")
-        #expect(GossipDroplet.macAppURL { installed[$0] } == gossip)
-        #expect(GossipDroplet.macAppURL { _ in nil } == nil)
+        #expect(MandoDroplet.macAppURL { installed[$0] } == gossip)
+        #expect(MandoDroplet.macAppURL { _ in nil } == nil)
     }
 
     @Test @MainActor func openingARedactedPreviewRestoresOnlyItsOwnDraft() throws {
-        let droplet = GossipDroplet.sample()
+        let droplet = MandoDroplet.sample()
         let notification = try #require(droplet.notifications.first { $0.hasReply })
         let thread = try #require(droplet.threads.first)
         droplet.open(notification.privatePreview)
@@ -145,15 +145,15 @@ struct RelativeTimeTests {
 
 struct ListRowsTests {
     @Test func showsEveryRowWhenTheyFit() {
-        #expect(GossipDroplet.listRows(3, fitting: 128) == (3, false))
+        #expect(MandoDroplet.listRows(3, fitting: 128) == (3, false))
     }
 
     @Test func leavesRoomForSeeAllWhenTheyDoNot() {
         // 128pt (the declared card) holds three rows and See all; 100pt only two and See all.
-        #expect(GossipDroplet.listRows(10, fitting: 128) == (3, true))
-        #expect(GossipDroplet.listRows(10, fitting: 100) == (2, true))
+        #expect(MandoDroplet.listRows(10, fitting: 128) == (3, true))
+        #expect(MandoDroplet.listRows(10, fitting: 100) == (2, true))
         // A shorter card the host settled on still shows one row and the way to the rest.
-        #expect(GossipDroplet.listRows(10, fitting: 40) == (1, true))
+        #expect(MandoDroplet.listRows(10, fitting: 40) == (1, true))
     }
 }
 
@@ -188,10 +188,10 @@ struct MediaExtrasTests {
     }
 
     @Test func aNumberIsAPhoneNumberAndANameIsNot() {
-        #expect(GossipDroplet.isPhoneNumber("+503 7000-0001"))
-        #expect(GossipDroplet.isPhoneNumber("2222"))
-        #expect(!GossipDroplet.isPhoneNumber("Ana"))
-        #expect(!GossipDroplet.isPhoneNumber("---"))
+        #expect(MandoDroplet.isPhoneNumber("+503 7000-0001"))
+        #expect(MandoDroplet.isPhoneNumber("2222"))
+        #expect(!MandoDroplet.isPhoneNumber("Ana"))
+        #expect(!MandoDroplet.isPhoneNumber("---"))
     }
 }
 
@@ -224,12 +224,12 @@ struct FileTransferTests {
         #expect(transfer.status == "25%")
         let now = Date()
         transfer.updated = now.addingTimeInterval(-3600)
-        #expect(GossipDroplet.keepTransfer(transfer, now: now))
+        #expect(MandoDroplet.keepTransfer(transfer, now: now))
         let sent = try JSONDecoder().decode(FileTransfer.self, from: Data(json.replacingOccurrences(of: "sending", with: "done").utf8))
         var old = sent
         old.updated = now.addingTimeInterval(-31)
-        #expect(GossipDroplet.keepTransfer(sent, now: now))
-        #expect(!GossipDroplet.keepTransfer(old, now: now))
+        #expect(MandoDroplet.keepTransfer(sent, now: now))
+        #expect(!MandoDroplet.keepTransfer(old, now: now))
     }
 }
 

@@ -1,7 +1,7 @@
-# Gossip for Droppy
+# Mando for Droppy
 
 Your Android phone in the Dynamic Island or notch. A [Droppy](https://getdroppy.app) droplet for
-[**Mando**](https://github.com/JosueGalRe/gossip): it shows what
+[**Mando**](https://github.com/JosueGalRe/mando): it shows what
 Mando mirrors from your phone and lets you act on it without leaving what
 you're doing.
 
@@ -23,7 +23,7 @@ you're doing.
   The app icon opens the corresponding Slack, Discord or Telegram conversation when Android supplies a supported
   destination, otherwise the Mac app. The window icon mirrors the phone app. Recent messages stay in memory
   (40 per conversation, up to 50 conversations); dismissed chats are read-only under Earlier. Clear removes this history.
-- **Automations:** in Gossip's Droppy settings, hide previews away from Bluetooth range, silence notification cards
+- **Automations:** in Mando's Droppy settings, hide previews away from Bluetooth range, silence notification cards
   nearby, or get alerts after eight seconds disconnected or reconnected. Each rule starts off.
 - **Last location:** on the phone, select the Mac, open **More** and turn on **Share last location**. Allow approximate
   location and keep sync running. Mando requests network fixes about every 15 minutes after movement and shares only
@@ -50,13 +50,13 @@ you're doing.
 - The phone's battery on the **lock screen**, and a **Phone menu** in the
   menu bar.
 - **Shortcuts:** Ring, Messages, Notifications, Clipboard and Copy code take a global
-  shortcut in Droppy, and `droppy://droplet/gossip/ring`, `/mirror`,
+  shortcut in Droppy, and `droppy://droplet/mando/ring`, `/mirror`,
   `/messages` and `/pair` work from Shortcuts, Raycast or a hotkey app.
 
 ## Requirements
 
 - [Droppy](https://getdroppy.app) 17.0 with DroppyKit 1.35 or later.
-- [Mando](https://github.com/JosueGalRe/gossip#getting-the-fork) running on the same Mac and paired with your Android phone.
+- [Mando](https://github.com/JosueGalRe/mando#getting-the-fork) running on the same Mac and paired with your Android phone.
   The widget opens Mando first and falls back to the previous Gossip fork. Droppy's player recognizes both.
   Upstream Gossip doesn't have the bridge this droplet talks to.
   Update both devices for chat history, native chat links, reply confirmations and location sharing.
@@ -65,10 +65,12 @@ you're doing.
 
 ## Install
 
-1. Download `Gossip.droplet.zip` from the
-   [latest release](https://github.com/JosueGalRe/gossip-droplet/releases/latest)
+**Coming from Gossip 1.x?** Droppy treats `mando` as a new droplet. Remove the old droplet, install Mando below, then add Phone back to the shelf and reapply your settings. Replace `droppy://droplet/gossip/` with `droppy://droplet/mando/` in your shortcuts. You don't need to pair the phone again.
+
+1. Download `Mando.droplet.zip` from the
+   [latest release](https://github.com/JosueGalRe/mando-droplet/releases/latest)
    and unzip it.
-2. In Droppy, open **Store → Local droplets** and drop `Gossip.droplet` there.
+2. In Droppy, open **Store → Local droplets** and drop `Mando.droplet` there.
 3. Droppy didn't sign this droplet, so it asks before running it, once per
    launch. **Don't ask again for local droplets** turns that off for every
    local droplet.

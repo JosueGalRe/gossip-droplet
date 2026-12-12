@@ -48,7 +48,7 @@ enum NotificationSummary {
 
 /// The sparkles button in a long list's header; a spinner while the model runs, nothing once the summary shows.
 struct SummarizeButton: View {
-    @ObservedObject var droplet: GossipDroplet
+    @ObservedObject var droplet: MandoDroplet
     let id: String
     let keys: [String]
     let lines: () -> [String]

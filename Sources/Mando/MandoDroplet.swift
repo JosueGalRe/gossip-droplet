@@ -1,6 +1,6 @@
 //
-//  GossipDroplet.swift
-//  Gossip
+//  MandoDroplet.swift
+//  Mando
 //
 
 import AppKit
@@ -10,24 +10,24 @@ import SwiftUI
 
 /// The class Droppy's loader instantiates, named in the bundle's
 /// `NSPrincipalClass`. Keep it empty: it runs before the host is ready.
-@objc(GossipPrincipal)
-public final class GossipPrincipal: NSObject, DropletPrincipal {
+@objc(MandoPrincipal)
+public final class MandoPrincipal: NSObject, DropletPrincipal {
     public override init() { super.init() }
 
-    @MainActor public func makeDroplet() -> AnyObject { GossipDroplet() }
+    @MainActor public func makeDroplet() -> AnyObject { MandoDroplet() }
 }
 
-/// The phone paired with the Gossip Mac app, on Droppy's surfaces: notifications (HUD and shelf), battery, what it is
+/// The phone paired with the Mando Mac app, on Droppy's surfaces: notifications (HUD and shelf), battery, what it is
 /// playing, its SMS conversations, and buttons to ring it, mirror it or pair a new one.
 @MainActor
-public final class GossipDroplet: NSObject, ObservableObject, Droplet {
+public final class MandoDroplet: NSObject, ObservableObject, Droplet {
     /// Must equal `DroppyDropletID` in the bundle's Info.plist and `id` in
     /// droplet.json. The loader refuses the bundle if the three disagree.
-    public nonisolated static let id: DropletID = "gossip"
+    public nonisolated static let id: DropletID = "mando"
     /// The one widget, with a page per part of the phone, switched from its header like OpenChamber's.
-    static let widgetID: ShelfWidgetID = "gossip"
-    static let notificationHUDID = "gossip.notification"
-    static let batteryHUDID = "gossip.battery"
+    static let widgetID: ShelfWidgetID = "mando"
+    static let notificationHUDID = "mando.notification"
+    static let batteryHUDID = "mando.battery"
     private static let macAppIDs = ["io.github.josuegalre.mando", "dev.vmd1.gossip.Gossip"]
 
     /// Home first: the phone at a glance, what is going on and what is playing. Then the notification history, the
@@ -95,7 +95,7 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
         connectionAlerts = [:]
     }
 
-    private func connectionChanges(from previous: [GossipDevice]) {
+    private func connectionChanges(from previous: [MandoDevice]) {
         guard enabled(.connectionAlerts) else { return }
         for old in previous where old.isPhone {
             guard let next = devices.first(where: { $0.id == old.id }) else {
@@ -112,7 +112,7 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
                 do { try await Task.sleep(for: .seconds(8)) } catch { return }
                 guard let self else { return }
                 self.connectionAlerts[old.id] = nil
-                self.postBanner("gossip.connection.\(old.id)", title: next.online ? "Phone connected" : "Phone disconnected",
+                self.postBanner("mando.connection.\(old.id)", title: next.online ? "Phone connected" : "Phone disconnected",
                                 body: self.privatePreviews ? nil : next.name, symbol: next.online ? "iphone" : "iphone.slash")
             }
         }
@@ -147,7 +147,7 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
         if openThreadID != nil { openThread(nil) }
         if composingNew { composeNew(false) }
     }
-    @Published private(set) var devices: [GossipDevice] = []
+    @Published private(set) var devices: [MandoDevice] = []
     @Published private(set) var ringing: Set<String> = []
     /// Newest first.
     @Published private(set) var notifications: [PhoneNotification] = []
@@ -191,7 +191,7 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
     @Published private(set) var composingNew = false
     @Published var recipientQuery = ""
     @Published var recipient: PhoneContact?
-    /// Contact searches waiting on Gossip, by request id.
+    /// Contact searches waiting on Mando, by request id.
     private var contactRequests: [String: CheckedContinuation<[PhoneContact], Never>] = [:]
     /// The contacts in Thunderstorm's current results.
     var foundContacts: [PhoneContact] = []
@@ -246,7 +246,7 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
         registerShortcuts()
         guard !isSample else {
             bridgeVersion = 2
-            sharing = ProcessInfo.processInfo.environment["GOSSIP_SAMPLE_PRIVATE"] != nil
+            sharing = ProcessInfo.processInfo.environment["MANDO_SAMPLE_PRIVATE"] != nil
             // So the harness's surfaces have something to draw.
             setMuted("com.zhiliaoapp.musically", true)
             setMuted("com.pizzahut.sv", true)
@@ -255,7 +255,7 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
             publishLockScreen()
             if let first = notifications.first {
                 announce(first)
-                if !privatePreviews, ProcessInfo.processInfo.environment["GOSSIP_SAMPLE_HUD_OPEN"] != nil { toggleHUDExpanded() }
+                if !privatePreviews, ProcessInfo.processInfo.environment["MANDO_SAMPLE_HUD_OPEN"] != nil { toggleHUDExpanded() }
             }
             return
         }
@@ -313,7 +313,7 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
         for offer in fileOffers { host?.notifications.withdraw(id: Self.offerBannerPrefix + offer.transferId) }
         fileOffers = []
         transfers = transfers.filter { $0.isFinished }
-        // Gossip resends everything on the next connect.
+        // Mando resends everything on the next connect.
         devices = []
         ringing = []
         notifications = []
@@ -336,7 +336,7 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
 
     private struct Kind: Decodable { let type: String }
     private struct State: Decodable {
-        let devices: [GossipDevice]
+        let devices: [MandoDevice]
         let ringing: [String]?
         let bridgeVersion: Int?
         let sharing: Bool?
@@ -398,7 +398,7 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
             bridgeVersion = state.bridgeVersion ?? 1
             sharing = state.sharing ?? false
             if privatePreviews != wasPrivate { privacyChanged() }
-            // The phone's apps once per connection, for "Open on Mac" and the app menu; Gossip has them cached.
+            // The phone's apps once per connection, for "Open on Mac" and the app menu; Mando has them cached.
             if !appsRequested, let phone {
                 appsRequested = true
                 client?.send(["type": "apps", "deviceId": phone.id])
@@ -454,7 +454,7 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
         case "media":
             guard let media = try? decoder.decode(Media.self, from: line) else { return }
             if let playing = media.nowPlaying {
-                // Gossip sends artwork only when it changed; keep the last one otherwise.
+                // Mando sends artwork only when it changed; keep the last one otherwise.
                 if let base64 = playing.artworkBase64, let data = Data(base64Encoded: base64) {
                     artwork[media.deviceId] = NSImage(data: data)
                     artworkData[media.deviceId] = data
@@ -490,7 +490,7 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
         case "clipboard":
             guard alertsClipboard, let copy = try? decoder.decode(ClipboardCopy.self, from: line) else { return }
             let name = devices.first { $0.id == copy.deviceId }?.name ?? "phone"
-            postBanner("gossip.clipboard", title: "Copied from \(name)", body: privatePreviews ? nil : copy.text ?? (copy.image != nil ? "An image" : nil),
+            postBanner("mando.clipboard", title: "Copied from \(name)", body: privatePreviews ? nil : copy.text ?? (copy.image != nil ? "An image" : nil),
                        symbol: "doc.on.clipboard")
         case "clipboard.history":
             guard let history = try? decoder.decode(ClipboardHistory.self, from: line) else { return }
@@ -499,7 +499,7 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
         case "error":
             guard let error = try? decoder.decode(BridgeError.self, from: line) else { return }
             host?.feedback.play(.failure)
-            postBanner("gossip.error", title: "Gossip", body: privatePreviews ? "Action failed" : error.message, symbol: "exclamationmark.triangle")
+            postBanner("mando.error", title: "Mando", body: privatePreviews ? "Action failed" : error.message, symbol: "exclamationmark.triangle")
         case "hotspot.result":
             guard let result = try? decoder.decode(HotspotResult.self, from: line) else { return }
             hotspotRequested = nil
@@ -515,7 +515,7 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
             default: "Mando couldn't show \(name)'s files in Finder."
             }
             host?.feedback.play(.failure)
-            postBanner("gossip.files", title: "Files", body: message, symbol: "folder.badge.questionmark")
+            postBanner("mando.files", title: "Files", body: message, symbol: "folder.badge.questionmark")
         case "file.offer":
             guard let offer = try? decoder.decode(FileOffer.self, from: line),
                   !fileOffers.contains(where: { $0.id == offer.id }) else { return }
@@ -632,7 +632,7 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
 
     // MARK: Phone
 
-    var phone: GossipDevice? {
+    var phone: MandoDevice? {
         devices.first { $0.isPhone && $0.online } ?? devices.first { $0.isPhone }
     }
 
@@ -655,7 +655,7 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
         client?.send(["type": "ring", "deviceId": phone.id])
     }
 
-    func openInGossip(_ target: String) {
+    func openInMando(_ target: String) {
         client?.send(["type": "open", "target": target])
         host?.shelf.close()
     }
@@ -671,7 +671,7 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
         if let app = Self.macAppURL(lookup: NSWorkspace.shared.urlForApplication(withBundleIdentifier:)) {
             openMacApp(app)
         } else {
-            postBanner("gossip.missing", title: "Mando isn't installed", body: "Install Mando on this Mac first.", symbol: "iphone")
+            postBanner("mando.missing", title: "Mando isn't installed", body: "Install Mando on this Mac first.", symbol: "iphone")
         }
     }
 
@@ -730,7 +730,7 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
         let text = drafts[target].trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, drafts.status(target) != .sending else { return }
         guard isConnected, devices.contains(where: { $0.id == target.device && $0.online }) else {
-            postBanner("gossip.send", title: "Phone offline", body: "Your draft is still here.", symbol: "iphone.slash")
+            postBanner("mando.send", title: "Phone offline", body: "Your draft is still here.", symbol: "iphone.slash")
             return
         }
         if drafts.status(target) == .unknown, !confirmed {
@@ -748,7 +748,7 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
         switch target {
         case .reply(let chat):
             guard let current = notifications.first(where: { $0.replyTarget == target && $0.hasReply }) else {
-                postBanner("gossip.send", title: "Reply unavailable", body: "The phone no longer offers a reply.", symbol: "message")
+                postBanner("mando.send", title: "Reply unavailable", body: "The phone no longer offers a reply.", symbol: "message")
                 return
             }
             limit = 4000
@@ -758,7 +758,7 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
             command = ["type": "messages.send", "phoneId": device, "address": address, "body": text]
         }
         guard text.utf16.count <= limit else {
-            postBanner("gossip.send", title: "Message too long", body: "Use up to \(limit) characters.", symbol: "message")
+            postBanner("mando.send", title: "Message too long", body: "Use up to \(limit) characters.", symbol: "message")
             return
         }
         guard let request = drafts.begin(target) else { return }
@@ -777,7 +777,7 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
         sendTimeouts.removeValue(forKey: request)?.cancel()
         guard ok == true else {
             host?.feedback.play(.failure)
-            postBanner("gossip.send", title: ok == nil ? "Send not confirmed" : "Message not sent",
+            postBanner("mando.send", title: ok == nil ? "Send not confirmed" : "Message not sent",
                        body: ok == nil ? "Check your phone before sending again." : "Open the draft to retry.", symbol: "message")
             return
         }
@@ -918,15 +918,15 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
     func copyLatestCode() {
         guard let latest = latestCode else {
             host?.feedback.play(.failure)
-            postBanner("gossip.code", title: "No recent login code", body: "None arrived on the phone in the last 15 minutes.",
+            postBanner("mando.code", title: "No recent login code", body: "None arrived on the phone in the last 15 minutes.",
                        symbol: "number")
             return
         }
         guard copyCode(latest.code) else { return }
-        postBanner("gossip.code", title: "Login code copied", body: "From \(latest.notification.appName)", symbol: "number")
+        postBanner("mando.code", title: "Login code copied", body: "From \(latest.notification.appName)", symbol: "number")
     }
 
-    /// Gossip copies the whole text (the row has only its first 500 characters) and moves it to the top.
+    /// Mando copies the whole text (the row has only its first 500 characters) and moves it to the top.
     func copy(_ entry: ClipboardEntry) {
         client?.send(["type": "clipboard.copy", "id": entry.id])
     }
@@ -981,7 +981,7 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
                       "seekMs": min(media.playing.durationMs, max(0, ms))])
     }
 
-    /// The phone's song in Droppy's own player (Music widget, floating player, lock screen, lyrics), as Gossip's.
+    /// The phone's song in Droppy's own player (Music widget, floating player, lock screen, lyrics), as Mando's.
     private func publishMediaPlayer() {
         guard let media = currentMedia else {
             mediaPlayerSubject.send(.empty)
@@ -1068,8 +1068,8 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
         text.range(of: #"^\+?[0-9\-() ]{3,20}$"#, options: .regularExpression) != nil && text.contains(where: \.isNumber)
     }
 
-    /// The phone's contacts matching a name or number, at most six, from Gossip's copy of them; none after 3 seconds
-    /// without an answer (an older Gossip doesn't know the question).
+    /// The phone's contacts matching a name or number, at most six, from Mando's copy of them; none after 3 seconds
+    /// without an answer (an older Mando doesn't know the question).
     func searchContacts(_ query: String) async -> [PhoneContact] {
         let query = String(query.trimmingCharacters(in: .whitespaces).prefix(100))
         guard !query.isEmpty else { return [] }
@@ -1107,7 +1107,7 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
 
     // MARK: Phone controls
 
-    /// Opens one of the phone's apps in its own Mac window (Gossip, over Shizuku), and gets the shelf out of its way.
+    /// Opens one of the phone's apps in its own Mac window (Mando, over Shizuku), and gets the shelf out of its way.
     func openOnMac(_ package: String) {
         guard let phone else { return }
         client?.send(["type": "app.open", "deviceId": phone.id, "package": package])
@@ -1165,7 +1165,7 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
         return true
     }
 
-    /// The phone's storage as a read-only volume in Finder, served and mounted by Gossip.
+    /// The phone's storage as a read-only volume in Finder, served and mounted by Mando.
     func showFilesInFinder() {
         guard let phone else { return }
         client?.send(["type": "files.show", "deviceId": phone.id])
@@ -1204,8 +1204,8 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
     /// Something to read, not act on, in Droppy's banner stack; a newer one with the same id replaces it.
     // MARK: Files
 
-    static let offerBannerPrefix = "gossip.file."
-    /// What Gossip takes in one go.
+    static let offerBannerPrefix = "mando.file."
+    /// What Mando takes in one go.
     static let maxFilesPerDrop = 20
 
     private func scheduleTransferExpiry() {
@@ -1227,12 +1227,12 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
         guard let phone, isConnected, phone.online else { return false }
         let files = urls.filter(Self.isRegularFile)
         guard files.count <= Self.maxFilesPerDrop else {
-            postBanner("gossip.file.limit", title: "Send up to \(Self.maxFilesPerDrop) files at once",
+            postBanner("mando.file.limit", title: "Send up to \(Self.maxFilesPerDrop) files at once",
                        body: "Split this drop into smaller batches.", symbol: "doc.on.doc")
             return false
         }
         if urls.filter(\.isFileURL).count != files.count {
-            postBanner("gossip.file.folder", title: "Only files can go to the phone",
+            postBanner("mando.file.folder", title: "Only files can go to the phone",
                        body: "Compress a folder first, then drop the archive.", symbol: "folder")
             return false
         }
@@ -1288,14 +1288,14 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
 
     // MARK: Apps
 
-    /// The phone's launchable apps, `nil` until Gossip answers.
+    /// The phone's launchable apps, `nil` until Mando answers.
     @Published private(set) var phoneApps: [PhoneApp]?
     @Published private(set) var phoneAppsError: String?
     private(set) var appIcons: [String: NSImage] = [:]
     @Published var appQuery = ""
     private var appsViewers = 0
 
-    /// The settings and the apps page ask the phone for a fresh list when they open; Gossip keeps sending changes
+    /// The settings and the apps page ask the phone for a fresh list when they open; Mando keeps sending changes
     /// (new icons, apps installed or removed) for the rest of the connection.
     func appsVisible(_ visible: Bool) {
         appsViewers = max(0, appsViewers + (visible ? 1 : -1))
@@ -1527,7 +1527,7 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
         arrivedWhileHeld = 0
     }
 
-    static let callHUDID = "gossip.call"
+    static let callHUDID = "mando.call"
     private var callHUDKey: String?
 
     /// A ringing call stays in the notch until it is answered, declined or gone; one in progress shows its duration.
@@ -1591,7 +1591,7 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
     // MARK: Live activity and lock screen
 
     /// What the compact activity shows: a call or another live notification. The phone's music has none of its own:
-    /// Gossip's Mac app makes it this Mac's Now Playing, so it is Droppy's own music row.
+    /// Mando's Mac app makes it this Mac's Now Playing, so it is Droppy's own music row.
     var activityNotification: PhoneNotification? { liveNotifications.first }
 
     private func publishActivity() {
@@ -1617,7 +1617,7 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
             return
         }
         lockScreenSubject.send(LockScreenStatusEntry(
-            id: "gossip.battery",
+            id: "mando.battery",
             systemImage: BatterySymbol.name(level: battery.level, charging: battery.charging),
             text: "\(battery.level)%",
             detail: phone.name,
@@ -1629,27 +1629,27 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
 
 // MARK: - Harness sample
 
-extension GossipDroplet {
+extension MandoDroplet {
     /// For the harness: fixed data and no connection.
-    public static func sample() -> GossipDroplet {
-        let droplet = GossipDroplet(sample: ())
+    public static func sample() -> MandoDroplet {
+        let droplet = MandoDroplet(sample: ())
         droplet.isConnected = true
-        // `GOSSIP_SAMPLE_PAGE=messages droppykit run …` shoots another page.
-        droplet.page = ProcessInfo.processInfo.environment["GOSSIP_SAMPLE_PAGE"].flatMap(Page.init(rawValue:)) ?? .home
-        let sampleHUD = ProcessInfo.processInfo.environment["GOSSIP_SAMPLE_HUD"]
+        // `MANDO_SAMPLE_PAGE=messages droppykit run …` shoots another page.
+        droplet.page = ProcessInfo.processInfo.environment["MANDO_SAMPLE_PAGE"].flatMap(Page.init(rawValue:)) ?? .home
+        let sampleHUD = ProcessInfo.processInfo.environment["MANDO_SAMPLE_HUD"]
         let hudFirst = sampleHUD == "link" || sampleHUD == "long"
         let sampleBody = sampleHUD == "long"
             ? "Oigan, para el sábado: llego a las 3 con las sillas y el proyector. Alguien puede llevar el HDMI largo? "
                 + "Diego dijo que traía las bocinas pero no confirmó. Si no, uso las mías. También falta definir quién "
                 + "trae comida, yo puedo pasar por pupusas de camino si me dicen cuántas."
             : "🔗 Bill Fanter on Instagram (www.instagram.com/reel/DQx4abcdEfGhIjk/?igsh=MTRmZ2x0)"
-        droplet.devices = [GossipDevice(id: "pixel", name: "Pixel 9 Pro XL", type: "android-phone", online: true,
+        droplet.devices = [MandoDevice(id: "pixel", name: "Pixel 9 Pro XL", type: "android-phone", online: true,
                                         battery: .init(level: 64, charging: false), dnd: true,
                                         hotspot: .init(enabled: false, ssid: nil), near: true, lockOnLeave: false,
                                         network: .init(transport: "wifi", level: 3))]
         let now = Int64(Date().timeIntervalSince1970 * 1000)
-        if ProcessInfo.processInfo.environment["GOSSIP_SAMPLE_LOCATION"] != nil {
-            droplet.devices = [GossipDevice(id: "pixel", name: "Pixel 9 Pro XL", type: "android-phone", online: false,
+        if ProcessInfo.processInfo.environment["MANDO_SAMPLE_LOCATION"] != nil {
+            droplet.devices = [MandoDevice(id: "pixel", name: "Pixel 9 Pro XL", type: "android-phone", online: false,
                                             battery: .init(level: 28, charging: false), near: false,
                                             location: .init(latitudeE6: 37_334_900, longitudeE6: -122_009_020,
                                                             accuracy: 1200, timestamp: now - 3_600_000))]
@@ -1668,7 +1668,7 @@ extension GossipDroplet {
                               body: "Mamá: ya llegamos", iconBase64: nil, hasReply: true, timestamp: now - 600_000, replay: nil),
             PhoneNotification(deviceId: "pixel", id: "2", appPackage: "com.google.android.gm", appName: "Gmail",
                               title: "Railway", body: "Your deployment succeeded", iconBase64: nil, hasReply: false,
-                              timestamp: now - 3_600_000, replay: nil, links: ["https://railway.com/project/gossip"]),
+                              timestamp: now - 3_600_000, replay: nil, links: ["https://railway.com/project/mando"]),
             PhoneNotification(deviceId: "pixel", id: "3", appPackage: "com.google.android.apps.messaging",
                               appName: "Messages", title: "+503 7000 0000", body: "Tu código es 482913", iconBase64: nil,
                               hasReply: true, timestamp: now - 7_200_000, replay: nil),
@@ -1686,12 +1686,12 @@ extension GossipDroplet {
                                                   volume: 45, shuffle: false, repeatMode: "off",
                                                   queue: [.init(id: "1", title: "Midnight City", artist: "M83", current: true),
                                                           .init(id: "2", title: "Wait", artist: "M83", current: false)])]
-        if ProcessInfo.processInfo.environment["GOSSIP_SAMPLE_NOSONG"] != nil {
+        if ProcessInfo.processInfo.environment["MANDO_SAMPLE_NOSONG"] != nil {
             // A media session left open with no song: home shows no player.
             droplet.nowPlaying = ["pixel": NowPlaying(title: "", artist: "", isPlaying: false, positionMs: 0,
                                                       durationMs: 0, packageName: "com.spotify.music", artworkBase64: nil)]
         }
-        if ProcessInfo.processInfo.environment["GOSSIP_SAMPLE_CHAT"] != nil {
+        if ProcessInfo.processInfo.environment["MANDO_SAMPLE_CHAT"] != nil {
             droplet.notifications[0].messages = [
                 AppMessage(timestamp: now - 240_000, sender: "Ana", text: "¿Ya saliste?", outgoing: false),
                 AppMessage(timestamp: now - 180_000, sender: nil, text: "Sí, voy en camino.", outgoing: true),
@@ -1700,7 +1700,7 @@ extension GossipDroplet {
             droplet.appChats.receive(droplet.notifications[0])
             droplet.page = .notifications
             droplet.focusedKey = droplet.notifications[0].key
-        } else if ProcessInfo.processInfo.environment["GOSSIP_SAMPLE_FOCUS"] != nil, !droplet.notifications.isEmpty {
+        } else if ProcessInfo.processInfo.environment["MANDO_SAMPLE_FOCUS"] != nil, !droplet.notifications.isEmpty {
             // A portrait picture, like a sticker, on the first notification, shown on its own.
             let image = NSImage(size: NSSize(width: 300, height: 380), flipped: false) { rect in
                 NSGradient(starting: .systemPink, ending: .systemIndigo)?.draw(in: rect, angle: 60)
@@ -1724,12 +1724,12 @@ extension GossipDroplet {
                 return true
             }
         }
-        if ProcessInfo.processInfo.environment["GOSSIP_SAMPLE_QUIET"] != nil {
+        if ProcessInfo.processInfo.environment["MANDO_SAMPLE_QUIET"] != nil {
             // Nothing in progress and nothing playing: home fills with the latest notifications.
             droplet.notifications.removeAll { $0.live != nil }
             droplet.nowPlaying = [:]
         }
-        if ProcessInfo.processInfo.environment["GOSSIP_SAMPLE_FILES"] != nil {
+        if ProcessInfo.processInfo.environment["MANDO_SAMPLE_FILES"] != nil {
             droplet.fileOffers = [FileOffer(transferId: "f1", deviceId: "pixel", name: "PXL_20261204_1830.mp4", size: 48_200_000)]
             droplet.transfers = [FileTransfer(transferId: "f2", deviceId: "pixel", name: "Presupuesto viaje.pdf", size: 820_000,
                                               outgoing: true, state: "sending", bytes: 530_000)]
@@ -1741,7 +1741,7 @@ extension GossipDroplet {
             PastNotification(key: "pixel|h2", appPackage: "org.telegram.messenger", appName: "Telegram", title: "Carlos",
                              body: "Te mando la ubicación", date: today - 9_000),
         ]
-        if ProcessInfo.processInfo.environment["GOSSIP_SAMPLE_SUMMARY"] != nil {
+        if ProcessInfo.processInfo.environment["MANDO_SAMPLE_SUMMARY"] != nil {
             // The first group's summary at the top of the notifications page (activation reloads the history, so
             // "Earlier" never shows in the harness).
             droplet.notifications.removeAll { $0.live != nil }
@@ -1751,7 +1751,7 @@ extension GossipDroplet {
                     text: "Ana pregunta si llegas a las 7 y Familia confirmó el almuerzo del domingo; Ana espera respuesta.")
             }
         }
-        if ProcessInfo.processInfo.environment["GOSSIP_SAMPLE_COMPOSE"] != nil {
+        if ProcessInfo.processInfo.environment["MANDO_SAMPLE_COMPOSE"] != nil {
             droplet.page = .messages
             droplet.composingNew = true
             droplet.recipientQuery = "an"
@@ -1777,7 +1777,7 @@ extension GossipDroplet {
     }
 }
 
-extension GossipDroplet {
+extension MandoDroplet {
     nonisolated static let sampleContacts = [
         PhoneContact(name: "Ana López", number: "+50370000001", phoneId: "pixel"),
         PhoneContact(name: "Andrés Molina", number: "+50370000003", phoneId: "pixel"),
@@ -1787,9 +1787,9 @@ extension GossipDroplet {
 
 // MARK: - Surfaces
 
-extension GossipDroplet: HUDPresenting {}
+extension MandoDroplet: HUDPresenting {}
 
-extension GossipDroplet: ShelfWidgetProviding {
+extension MandoDroplet: ShelfWidgetProviding {
     public var widgetDescriptors: [ShelfWidgetDescriptor] {
         [
             ShelfWidgetDescriptor(
@@ -1804,7 +1804,7 @@ extension GossipDroplet: ShelfWidgetProviding {
                                                           besideExtent: PhoneWidget.controlsWidth)
                 ),
                 focusPolicy: .keyboardFocusable,
-                searchKeywords: ["gossip", "android", "notifications", "battery", "sms", "messages", "music", "clipboard"]
+                searchKeywords: ["mando", "android", "notifications", "battery", "sms", "messages", "music", "clipboard"]
             ),
         ]
     }
@@ -1816,7 +1816,7 @@ extension GossipDroplet: ShelfWidgetProviding {
     public func makeWidgetSettingsPopover(_ id: ShelfWidgetID) -> AnyView? { nil }
 }
 
-extension GossipDroplet: LiveActivityProviding {
+extension MandoDroplet: LiveActivityProviding {
     public var liveActivityState: AnyPublisher<LiveActivityState?, Never> {
         activitySubject.eraseToAnyPublisher()
     }
@@ -1849,13 +1849,13 @@ extension GossipDroplet: LiveActivityProviding {
     public func makeCompanionDetail(context: LiveActivityContext) -> AnyView? { nil }
 }
 
-extension GossipDroplet: LockScreenStatusProviding {
+extension MandoDroplet: LockScreenStatusProviding {
     public var lockScreenStatus: AnyPublisher<LockScreenStatusEntry?, Never> {
         lockScreenSubject.eraseToAnyPublisher()
     }
 }
 
-extension GossipDroplet: MediaPlayerIntegrating {
+extension MandoDroplet: MediaPlayerIntegrating {
     /// The Mac app is the phone's Now Playing session on this Mac while this droplet is connected (Droppy's player
     /// follows the system's Now Playing app), so there is no now-playing feed: a second one drew the song twice in the
     /// notch. The droplet fills in the queue, shuffle and repeat, and takes the transport.
@@ -1906,7 +1906,7 @@ extension GossipDroplet: MediaPlayerIntegrating {
     }
 }
 
-extension GossipDroplet: MCPToolProviding {
+extension MandoDroplet: MCPToolProviding {
     /// The phone's notifications, codes and texts reach AI apps only after the user switches this on.
     var offersAITools: Bool {
         host?.preferences.value(forKey: "aiTools", default: false) ?? false
@@ -1955,7 +1955,7 @@ extension GossipDroplet: MCPToolProviding {
 
     public func performMCPTool(named name: String, argumentsJSON: String) async throws -> String {
         guard offersAITools else {
-            throw ToolError("Gossip's AI tools are off. Switch on \"Offer the phone to AI apps\" in Gossip's settings in Droppy.")
+            throw ToolError("Mando's AI tools are off. Switch on \"Offer the phone to AI apps\" in Mando's settings in Droppy.")
         }
         guard isConnected, let phone else { throw ToolError("Mando isn't running on this Mac, or no phone is paired.") }
         let arguments = (try? JSONSerialization.jsonObject(with: Data(argumentsJSON.utf8))) as? [String: Any] ?? [:]
@@ -2055,7 +2055,7 @@ extension GossipDroplet: MCPToolProviding {
     }
 }
 
-extension GossipDroplet: MenuBarExtraProviding {
+extension MandoDroplet: MenuBarExtraProviding {
     public func makeMenuBarExtra() -> MenuBarExtraDescriptor? {
         MenuBarExtraDescriptor(title: "Phone", systemImage: "iphone") { [weak self] in
             AnyView(Group { if let self { PhoneMenu(droplet: self) } })
@@ -2063,26 +2063,26 @@ extension GossipDroplet: MenuBarExtraProviding {
     }
 }
 
-extension GossipDroplet: DropletURLHandling {
-    /// `droppy://droplet/gossip/ring`, `/mirror`, `/messages` and `/pair`, for Shortcuts, Raycast or a hotkey app.
+extension MandoDroplet: DropletURLHandling {
+    /// `droppy://droplet/mando/ring`, `/mirror`, `/messages` and `/pair`, for Shortcuts, Raycast or a hotkey app.
     public func handle(_ request: DropletURLRequest) {
         switch request.path {
         case "ring": ringPhone()
-        case "mirror": openInGossip("mirror")
-        case "pair": openInGossip("pair")
+        case "mirror": openInMando("mirror")
+        case "pair": openInMando("pair")
         case "messages": reveal(.messages)
         default: host?.log.info("unknown URL path \(request.path)")
         }
     }
 }
 
-extension GossipDroplet: SettingsPagesProviding {
+extension MandoDroplet: SettingsPagesProviding {
     public func makeSettingsPane(context: SettingsPaneContext) -> AnyView {
-        // The harness draws no pages of a pane: GOSSIP_SAMPLE_SETTINGS=apps draws the apps page in its place.
-        if isSample, ProcessInfo.processInfo.environment["GOSSIP_SAMPLE_SETTINGS"] == AppsPage.id {
+        // The harness draws no pages of a pane: MANDO_SAMPLE_SETTINGS=apps draws the apps page in its place.
+        if isSample, ProcessInfo.processInfo.environment["MANDO_SAMPLE_SETTINGS"] == AppsPage.id {
             return AnyView(AppsPage(droplet: self))
         }
-        return AnyView(GossipSettings(droplet: self))
+        return AnyView(MandoSettings(droplet: self))
     }
 
     public func makeSettingsPage(id: String, context: SettingsPaneContext) -> AnyView? {
@@ -2094,13 +2094,13 @@ extension GossipDroplet: SettingsPagesProviding {
     }
 
     public var settingsSearchEntries: [SettingsSearchEntry] {
-        [SettingsSearchEntry(title: "Phone notifications", keywords: ["gossip", "android", "mute", "hud"])]
+        [SettingsSearchEntry(title: "Phone notifications", keywords: ["mando", "android", "mute", "hud"])]
     }
 }
 
 /// What a page has under the widget's header, as measured in [PhoneWidget]: the room the lists and home fill.
 private struct PageBodyHeightKey: EnvironmentKey {
-    static let defaultValue: CGFloat = GossipDroplet.pageHeight - 58
+    static let defaultValue: CGFloat = MandoDroplet.pageHeight - 58
 }
 
 extension EnvironmentValues {

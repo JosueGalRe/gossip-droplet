@@ -2,27 +2,27 @@
 import PackageDescription
 
 let package = Package(
-    name: "Gossip",
+    name: "Mando",
     platforms: [.macOS(.v14)],
     products: [
         // A droplet is a loadable bundle, so its product is a dynamic library.
         // Do not make it static: the app already carries DroppyKit, and a
         // second copy inside the droplet gives the same type two metadata
         // records, which fails every cast between them.
-        .library(name: "Gossip", type: .dynamic, targets: ["Gossip"])
+        .library(name: "Mando", type: .dynamic, targets: ["Mando"])
     ],
     dependencies: [
         .package(url: "https://gitlab.com/droppyformac1/droppykit.git", from: "1.35.0")
     ],
     targets: [
         .target(
-            name: "Gossip",
+            name: "Mando",
             dependencies: [.product(name: "DroppyKit", package: "droppykit")]
         ),
         .executableTarget(
-            name: "GossipHarness",
+            name: "MandoHarness",
             dependencies: [
-                "Gossip",
+                "Mando",
                 .product(name: "DroppyKitHarness", package: "droppykit")
             ]
         )

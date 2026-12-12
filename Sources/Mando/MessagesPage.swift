@@ -3,7 +3,7 @@ import SwiftUI
 
 /// The phone's SMS conversations: the list, then one conversation with a field to answer in.
 struct MessagesPage: View {
-    @ObservedObject var droplet: GossipDroplet
+    @ObservedObject var droplet: MandoDroplet
     let context: ShelfWidgetContext
     @Environment(\.pageBodyHeight) private var pageBodyHeight
 
@@ -44,7 +44,7 @@ struct MessagesPage: View {
 
     /// Narrow: the newest conversations that fit, each a button to the full widget in that conversation.
     @ViewBuilder private var compactBody: some View {
-        let fit = GossipDroplet.listRows(droplet.threads.count, fitting: pageBodyHeight)
+        let fit = MandoDroplet.listRows(droplet.threads.count, fitting: pageBodyHeight)
         if droplet.threads.isEmpty {
             Message(text: droplet.messagesLoading ? "Loading conversations…" : "No conversations")
         } else {
@@ -83,7 +83,7 @@ struct MessagesPage: View {
 
 /// The first row of the list: a text to someone new, or to anyone not in the list.
 private struct NewMessageRow: View {
-    @ObservedObject var droplet: GossipDroplet
+    @ObservedObject var droplet: MandoDroplet
 
     var body: some View {
         Button { droplet.composeNew(true) } label: {
@@ -107,7 +107,7 @@ private struct NewMessageRow: View {
 
 /// A text to a contact or a number: who it goes to, found as it is typed among the phone's contacts, then the message.
 private struct NewMessage: View {
-    @ObservedObject var droplet: GossipDroplet
+    @ObservedObject var droplet: MandoDroplet
     @State private var matches: [PhoneContact] = []
     @FocusState private var focus: Field?
 
@@ -202,12 +202,12 @@ private struct NewMessage: View {
 
 /// Calls the number from the phone; hidden for an address that is not a number (a sender name, an email).
 private struct CallButton: View {
-    @ObservedObject var droplet: GossipDroplet
+    @ObservedObject var droplet: MandoDroplet
     let name: String
     let number: String
 
     var body: some View {
-        if GossipDroplet.isPhoneNumber(number) {
+        if MandoDroplet.isPhoneNumber(number) {
             Button { droplet.call(number) } label: { Image(systemName: "phone.fill") }
                 .buttonStyle(DroppyWashCircleButtonStyle(diameter: DroppyWashSize.row))
                 .help("Call \(name) from the phone")
@@ -247,7 +247,7 @@ private struct ContactRow: View {
 }
 
 private struct ThreadList: View {
-    @ObservedObject var droplet: GossipDroplet
+    @ObservedObject var droplet: MandoDroplet
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 60)) { timeline in
@@ -288,7 +288,7 @@ private struct ThreadList: View {
 }
 
 private struct Conversation: View {
-    @ObservedObject var droplet: GossipDroplet
+    @ObservedObject var droplet: MandoDroplet
     let thread: MessageThread
     @FocusState private var focused: Bool
 

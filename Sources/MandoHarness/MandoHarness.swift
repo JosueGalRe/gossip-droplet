@@ -1,5 +1,5 @@
 //
-//  GossipHarness.swift
+//  MandoHarness.swift
 //
 //  Run with: droppykit run
 //
@@ -9,9 +9,9 @@
 
 import DroppyKit
 import DroppyKitHarness
-import Gossip
+import Mando
 
 @main
-struct GossipHarness: DropletHarnessApp {
-    static func makeDroplet() -> any Droplet { GossipDroplet.sample() }
+struct MandoHarness: DropletHarnessApp {
+    static func makeDroplet() -> any Droplet { MandoDroplet.sample() }
 }

@@ -2,7 +2,7 @@ import DroppyKit
 import Foundation
 
 /// "Send to phone" among the quick actions a drag reveals: files go to the phone, a web link opens on it.
-extension GossipDroplet: FileTrayActionProviding {
+extension MandoDroplet: FileTrayActionProviding {
     public var fileTrayActions: [DropletFileTrayAction] {
         [DropletFileTrayAction(id: "send", title: "Send to phone", subtitle: "Sends files to the phone and opens web links on it.",
                                systemImage: "iphone")]
@@ -24,7 +24,7 @@ extension GossipDroplet: FileTrayActionProviding {
         var sent = SentFiles(count: context.files.count)
         var lastNews = Date()
         context.reportProgress(0, sent.status)
-        // The phone has two minutes to accept; past that with no news, Gossip could not send it at all.
+        // The phone has two minutes to accept; past that with no news, Mando could not send it at all.
         while isConnected, Date().timeIntervalSince(lastNews) < 150 {
             do { try await Task.sleep(for: .milliseconds(250)) } catch { return .cancelled }
             guard sent.update(transfers.filter { $0.outgoing && !earlier.contains($0.id) }) else { continue }
@@ -43,7 +43,7 @@ struct SentFiles {
 
     init(count: Int) { self.count = count }
 
-    /// Takes in what Gossip reports, the first `count` transfers being this drop's; true when something changed.
+    /// Takes in what Mando reports, the first `count` transfers being this drop's; true when something changed.
     mutating func update(_ reported: [FileTransfer]) -> Bool {
         var changed = false
         for transfer in reported where transfers[transfer.id] != transfer && (transfers[transfer.id] != nil || transfers.count < count) {

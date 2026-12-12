@@ -1,7 +1,7 @@
 {
-  "id": "gossip",
-  "name": "Gossip",
-  "version": "1.9.1",
+  "id": "mando",
+  "name": "Mando",
+  "version": "2.0.0",
   "summary": "Your Android phone in the island or notch, via Mando",
   "description": "Shows the notifications, battery, media, SMS conversations and clipboard history of the Android phone paired with Mando on this Mac. Read and reply to recent chat notifications, open supported conversations on the Mac, automate previews and alerts by proximity and connection, or find the phone using its last shared location. Ring the phone, control its media from the shelf and Droppy's own player, find contacts and apps in Thunderstorm, and send files to the phone. Includes Command Center tiles and optional AI tools. Also works with the previous Gossip fork that includes the Droppy bridge.",
   "category": "Productivity",
@@ -32,16 +32,16 @@
     "menu-bar-extra",
     "settings-pane"
   ],
-  "icon": "Gossip.icon",
+  "icon": "Mando.icon",
   "creator": {
     "name": "Bryan Galdámez",
     "kind": "community",
-    "url": "https://github.com/JosueGalRe/gossip",
+    "url": "https://github.com/JosueGalRe/mando",
     "avatar": "Creator.png",
     "gitlab": "josuegalre"
   },
   "source": {
-    "repository": "https://github.com/JosueGalRe/gossip-droplet",
+    "repository": "https://github.com/JosueGalRe/mando-droplet",
     "license": "Apache-2.0"
   },
   "screenshots": [],

@@ -2,7 +2,7 @@ import DroppyKit
 import Foundation
 
 /// The phone in Thunderstorm, Droppy's launcher: its commands, and its contacts and apps as they are typed.
-extension GossipDroplet: ThunderstormProviding {
+extension MandoDroplet: ThunderstormProviding {
     private static let contactPrefix = "contact:"
     private static let appPrefix = "app:"
 
@@ -60,7 +60,7 @@ extension GossipDroplet: ThunderstormProviding {
             guard let latest = latestCode else { return .failed("No login code arrived on the phone in the last 15 minutes.") }
             return .copy(latest.code)
         case "messages": reveal(.messages)
-        case "mirror": openInGossip("mirror")
+        case "mirror": openInMando("mirror")
         case "files": showFilesInFinder()
         case _ where resultID.hasPrefix(Self.appPrefix): openOnMac(String(resultID.dropFirst(Self.appPrefix.count)))
         default:

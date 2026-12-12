@@ -5,7 +5,7 @@ import SwiftUI
 /// Files on their way to or from the phone, on the Home page: an offer to answer, a transfer in progress, a received file
 /// to drag anywhere (Droppy's shelf included) or to show in Finder. At most two rows, offers first.
 struct FileRows: View {
-    @ObservedObject var droplet: GossipDroplet
+    @ObservedObject var droplet: MandoDroplet
 
     let limit: Int
     static let rowHeight: CGFloat = 36
@@ -22,7 +22,7 @@ struct FileRows: View {
 }
 
 private struct OfferRow: View {
-    @ObservedObject var droplet: GossipDroplet
+    @ObservedObject var droplet: MandoDroplet
     let offer: FileOffer
 
     var body: some View {
@@ -43,7 +43,7 @@ private struct OfferRow: View {
 }
 
 private struct TransferRow: View {
-    @ObservedObject var droplet: GossipDroplet
+    @ObservedObject var droplet: MandoDroplet
     let transfer: FileTransfer
 
     var body: some View {

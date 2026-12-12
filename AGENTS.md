@@ -1,4 +1,4 @@
-# Gossip, a Droplet for Droppy
+# Mando, a Droplet for Droppy
 
 <!-- Written by `droppykit agent`. Add your own notes below; the file is only rewritten with --force. -->
 
@@ -7,8 +7,9 @@ Dynamic Island and shelf for Mac, written in SwiftUI against **DroppyKit**.
 Droppy loads the built `.droplet` bundle into its own process and draws it on
 the notch, the shelf, the lock screen and the menu bar.
 
-- Droplet id: `gossip`. It is also `GossipDroplet.id` in Swift and `id` in `droplet.json`; the three must agree or the loader refuses the bundle.
-- Swift product: `Gossip`, a dynamic library. The harness target is `GossipHarness`.
+- Droplet id: `mando`. It is also `MandoDroplet.id` in Swift and `id` in `droplet.json`; the three must agree or the loader refuses the bundle.
+- Mando 2.x is a separate local droplet from Gossip 1.x. Keep `Gossip/droppy.sock` and the legacy Mac bundle ID for compatibility with the previous fork.
+- Swift product: `Mando`, a dynamic library. The harness target is `MandoHarness`.
 - SDK checkout: `/Users/josuegalre/projects/personal/droppykit`. Docs online: https://getdroppy.app/docs/droppykit
 - Host: see `minAppVersion` and `kit.minAPI` in `droplet.json`. Droppy runs an unsigned bundle once its user approves that build under Settings, Store, Local droplets and asks again each time it opens. The free Droppy Playground (https://getdroppy.app/download/playground) loads unsigned bundles without asking.
 
@@ -17,14 +18,14 @@ the notch, the shelf, the lock screen and the menu bar.
 Run `swift test --package-path Tests` for the droplet tests. Keep the test target in
 `Tests/Package.swift`: the Store rejects it in the root manifest. Run the SDK scripts
 with `PYTHONDONTWRITEBYTECODE=1`. For visual changes follow `.droppykit/DESIGN.md`.
-Render with `--shot-height 4000` for paired layouts and `GOSSIP_SAMPLE_HUD_OPEN=1`
+Render with `--shot-height 4000` for paired layouts and `MANDO_SAMPLE_HUD_OPEN=1`
 to keep the sample HUD from timing out before its shot.
 
 Every change goes through all of this, in order. A droplet can compile,
 validate and then draw nothing, so a green build is not the end.
 
-1. Edit `Sources/Gossip/`. The manifest is `droplet.json`.
-2. `droppykit build` writes `.build/Gossip.droplet`, universal, linked against the
+1. Edit `Sources/Mando/`. The manifest is `droplet.json`.
+2. `droppykit build` writes `.build/Mando.droplet`, universal, linked against the
    framework Droppy ships. Never a bare `swift build` for the bundle: it folds a second
    copy of DroppyKit into the droplet, and that bundle loads in the harness and dies
    inside Droppy at dyld with "Symbol not found".
@@ -38,8 +39,8 @@ validate and then draw nothing, so a green build is not the end.
    Read `report.json`: `problems` must be empty and every surface you declared must be
    `provided`.
 5. Put the bundle into Droppy Playground and confirm it loaded. Copy
-   `.build/Gossip.droplet` to
-   `~/Library/Application Support/Droppy Playground/Droplets/gossip/Gossip.droplet`,
+   `.build/Mando.droplet` to
+   `~/Library/Application Support/Droppy Playground/Droplets/mando/Mando.droplet`,
    relaunch the Playground, and read its Store row: the subtitle is the loader's verdict.
 
 With the DroppyKit MCP server connected, the same steps are the tools `droppykit_build`,
@@ -262,10 +263,10 @@ package pins; `droppykit update` moves both to the newest release. A build that 
 - **Host calls are gated by `capabilities`.** A service call without its capability in
   `droplet.json` is refused: it returns `false` or `nil` and logs one line. Declare what you
   use and only that; the user sees the list.
-- **The principal class does nothing.** `GossipPrincipal` is `@objc`, is named in the
+- **The principal class does nothing.** `MandoPrincipal` is `@objc`, is named in the
   bundle's `NSPrincipalClass`, and only creates the droplet. It runs before the host is ready.
 - **No `main.swift`.** The harness entry is `@main` in
-  `Sources/GossipHarness/GossipHarness.swift`, and a file named `main.swift` cannot
+  `Sources/MandoHarness/MandoHarness.swift`, and a file named `main.swift` cannot
   coexist with `@main`.
 - **Look like Droppy, not like a guest.** Surfaces are dark. Foreground colours come from
   `AdaptiveColors`, spacing from `DroppySpacing`, radii from `DroppyRadius` with
@@ -280,7 +281,7 @@ package pins; `droppykit update` moves both to the newest release. A build that 
   content is a list of sections, never a `VStack`, and it places no dividers.
 - **Never make the droplet's icon.** Jordy designs every Store droplet's icon himself, in
   Icon Composer and in Droppy's own style, so it adapts to light, dark, clear and tinted
-  icons and matches the rest of the Store. `.droppykit/Gossip.icon` is a placeholder for
+  icons and matches the rest of the Store. `Mando.icon` is a placeholder for
   the harness and the Playground (`droppykit run` writes it again when it is missing): never
   generate, draw, redesign or replace it, never add another `.icon`, `.icns` or app-icon
   image, and never change `icon` in `droplet.json`.
@@ -345,15 +346,15 @@ call in order, refused ones marked.
 ## Package layout
 
 ```
-Package.swift                     product Gossip (dynamic) and GossipHarness
+Package.swift                     product Mando (dynamic) and MandoHarness
 droplet.json                      the manifest; Info.plist is generated from it
-Sources/Gossip/              the droplet
-Sources/GossipHarness/       the @main harness entry; never main.swift
-.droppykit/Gossip.icon/      placeholder icon for the harness; Jordy designs the real one, never edit it
+Sources/Mando/              the droplet
+Sources/MandoHarness/       the @main harness entry; never main.swift
+Mando.icon/      placeholder icon for the harness; Jordy designs the real one, never edit it
 .droppykit/                       the developer's own: never sent to the Store (tests and tools go here)
 Assets/Creator.png                square creator avatar, at least 256px, required
 LICENSE                           the licence source.license names (the scaffold writes MIT)
-.build/Gossip.droplet        what droppykit build writes
+.build/Mando.droplet        what droppykit build writes
 AGENTS.md, CLAUDE.md, .cursor/    this brief and the agent wiring
 .mcp.json, .cursor/mcp.json       the DroppyKit MCP server; absolute paths for this Mac
 ```
@@ -400,7 +401,7 @@ for) instead of inventing it. The icon is the one placeholder that stays (see
 - The folder holds only what the Store takes: `droplet.json`, `Package.swift`,
   `Sources/`, `Assets/`, `CHANGELOG.md`, `README.md`, `LICENSE`. No `.testTarget`
   and no test files under `Sources/`. `Package.swift` keeps one dynamic library,
-  the `GossipHarness` executable and DroppyKit as its only dependency, with
+  the `MandoHarness` executable and DroppyKit as its only dependency, with
   no plugins, macros, binary targets, other executables or `unsafeFlags`.
   `droppykit submit` leaves `.droppykit/`, `Tests/`, `Scripts/`, extra Markdown,
   any `.icon`, `.gitignore`, `Package.resolved`, `.build/`, shots and these agent
@@ -412,7 +413,7 @@ for) instead of inventing it. The icon is the one placeholder that stays (see
 
 Full text: `/Users/josuegalre/projects/personal/droppykit/Sources/DroppyKit/Documentation.docc/Icons.md`.
 
-- Jordy designs every Store droplet's icon. `.droppykit/Gossip.icon` is a
+- Jordy designs every Store droplet's icon. `Mando.icon` is a
   placeholder for the harness and the Playground: leave it exactly as
   `droppykit new` wrote it, and never generate, draw or replace an icon.
 - `droppykit submit` leaves it out of the merge request. An idea for the icon

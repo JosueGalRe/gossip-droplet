@@ -2,7 +2,7 @@ import DroppyKit
 import SwiftUI
 
 /// The phone in Droppy's Command Center: its battery, which opens the phone's menu, and one tile per control.
-extension GossipDroplet: CommandCenterTileProviding {
+extension MandoDroplet: CommandCenterTileProviding {
     public var commandCenterTiles: [DropletCommandCenterTileDescriptor] {
         [
             DropletCommandCenterTileDescriptor(id: "phone", title: "Phone", subtitle: "The phone's battery, and a menu of its controls",
@@ -26,7 +26,7 @@ extension GossipDroplet: CommandCenterTileProviding {
 }
 
 private struct PhoneTile: View {
-    @ObservedObject var droplet: GossipDroplet
+    @ObservedObject var droplet: MandoDroplet
     let context: DropletCommandCenterTileContext
 
     var body: some View {
@@ -51,7 +51,7 @@ private struct PhoneTile: View {
                                            target: context.target, isEditing: context.isEditing) { droplet.toggleHotspot() }
                 .disabled(!isUsable(phone?.hotspot != nil && droplet.hotspotRequested == nil))
         default:
-            let battery = phone?.battery ?? (context.isPreview ? GossipDevice.Battery(level: 64, charging: false) : nil)
+            let battery = phone?.battery ?? (context.isPreview ? MandoDevice.Battery(level: 64, charging: false) : nil)
             let isLow = battery.map { $0.level <= LowBatteryLatch.threshold && !$0.charging } ?? false
             DropletCommandCenterMetricTile(
                 title: "Phone", value: battery.map { "\($0.level)" } ?? "–", unit: battery == nil ? nil : "%",

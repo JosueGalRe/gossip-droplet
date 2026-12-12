@@ -15,7 +15,7 @@ enum AppMode: String, CaseIterable {
 }
 
 private struct AppControls: View {
-    let droplet: GossipDroplet
+    let droplet: MandoDroplet
     let package: String
     let name: String
     let favorite: Bool
@@ -40,7 +40,7 @@ private struct AppControls: View {
 struct AppsPage: View {
     static let id = "apps"
 
-    @ObservedObject var droplet: GossipDroplet
+    @ObservedObject var droplet: MandoDroplet
 
     var body: some View {
         DropletSettingsPage {
@@ -70,7 +70,7 @@ struct AppsPage: View {
     }
 
     struct Toolbar: View {
-        @ObservedObject var droplet: GossipDroplet
+        @ObservedObject var droplet: MandoDroplet
 
         var body: some View {
             DropletSettingsToolbarSearchField(text: $droplet.appQuery, prompt: "Search apps")
@@ -80,7 +80,7 @@ struct AppsPage: View {
 
 /// A grouped Form otherwise mounts a menu for every app, even far outside the viewport.
 struct SettingsAppRows: View {
-    let droplet: GossipDroplet
+    let droplet: MandoDroplet
     let apps: [(package: String, name: String)]
 
     var body: some View {
@@ -95,7 +95,7 @@ struct SettingsAppRows: View {
 }
 
 private struct SettingsAppRow: View {
-    @ObservedObject var droplet: GossipDroplet
+    @ObservedObject var droplet: MandoDroplet
     let package: String
     let name: String
 

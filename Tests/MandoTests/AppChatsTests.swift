@@ -2,14 +2,14 @@ import DroppyKit
 import DroppyKitHarness
 import Foundation
 import Testing
-@testable import Gossip
+@testable import Mando
 
 struct AppChatsTests {
     @Test @MainActor func nearbyQuietModeAndPrivacyFollowThePhoneNotOtherPeers() throws {
-        let model = GossipDroplet.sample()
+        let model = MandoDroplet.sample()
         let recorder = HarnessRecorder()
         recorder.grantedCapabilities = [.hud]
-        try model.activate(host: .harness(dropletID: GossipDroplet.id, recorder: recorder))
+        try model.activate(host: .harness(dropletID: MandoDroplet.id, recorder: recorder))
         defer { model.deactivate() }
         func presence(_ near: Bool) {
             model.handle(Data(#"{"type":"state","devices":[{"id":"pc","name":"PC","type":"windows","online":true},{"id":"pixel","name":"Phone","type":"android-phone","online":true,"near":\#(near)}]}"#.utf8))
@@ -33,7 +33,7 @@ struct AppChatsTests {
     }
 
     @Test @MainActor func removedChatReopensOnlyForTheSameConversation() throws {
-        let model = GossipDroplet.sample()
+        let model = MandoDroplet.sample()
         func receive(_ key: String, chat: String) {
             let now = Int64(Date().timeIntervalSince1970 * 1000)
             model.handle(Data(#"{"type":"notification.posted","id":"\#(key)","deviceId":"pixel","chatId":"\#(chat)","title":"Ana","body":"Hi","appPackage":"chat","appName":"Chat","hasReply":true,"timestamp":\#(now)}"#.utf8))
@@ -99,9 +99,9 @@ struct AppChatsTests {
     }
 
     @Test func lastFixUsesSignedCoordinatesAndRejectsImpossibleValues() {
-        let fix = GossipDevice.LastLocation(latitudeE6: 13_700_000, longitudeE6: -89_200_000, accuracy: 800, timestamp: 5000)
+        let fix = MandoDevice.LastLocation(latitudeE6: 13_700_000, longitudeE6: -89_200_000, accuracy: 800, timestamp: 5000)
         #expect(fix.mapsURL?.absoluteString == "https://maps.apple.com/?ll=13.7,-89.2&q=Phone")
         #expect(fix.date == Date(timeIntervalSince1970: 5))
-        #expect(GossipDevice.LastLocation(latitudeE6: 90_000_001, longitudeE6: 0, accuracy: 1, timestamp: 5000).mapsURL == nil)
+        #expect(MandoDevice.LastLocation(latitudeE6: 90_000_001, longitudeE6: 0, accuracy: 1, timestamp: 5000).mapsURL == nil)
     }
 }

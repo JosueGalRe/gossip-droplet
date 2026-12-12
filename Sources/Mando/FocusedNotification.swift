@@ -5,7 +5,7 @@ import SwiftUI
 /// One notification on its own, in place of the list: who and when, all of its text, its picture at full width, the
 /// suggested replies and the app's buttons, and a field to reply. The widget grows to fit it while it is focused.
 struct FocusedNotification: View {
-    @ObservedObject var droplet: GossipDroplet
+    @ObservedObject var droplet: MandoDroplet
     let notification: PhoneNotification
     @FocusState private var replyFocused: Bool
 

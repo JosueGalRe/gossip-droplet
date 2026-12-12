@@ -1,5 +1,10 @@
 # Changelog
 
+## [2.0.0] - 2026-12-12
+
+- Renamed the droplet to Mando. Install `Mando.droplet` as a new local droplet and remove the old Gossip droplet.
+- Changed the shortcut prefix to `droppy://droplet/mando/`. The Mac app keeps its paired devices.
+
 ## [1.9.1] - 2026-12-12
 
 - Open Mando from the phone widget, falling back to the previous Gossip app when Mando isn't installed.

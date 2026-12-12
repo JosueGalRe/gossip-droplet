@@ -29,7 +29,7 @@ struct HomeRows {
 }
 
 struct HomePage: View {
-    @ObservedObject var droplet: GossipDroplet
+    @ObservedObject var droplet: MandoDroplet
     let context: ShelfWidgetContext
     @Environment(\.pageBodyHeight) private var pageBodyHeight
 
@@ -119,7 +119,7 @@ struct BatteryRing: View {
 }
 
 private struct MediaTile: View {
-    @ObservedObject var droplet: GossipDroplet
+    @ObservedObject var droplet: MandoDroplet
     let compact: Bool
     let expanded: Bool
 
@@ -178,7 +178,7 @@ private struct MediaTile: View {
 }
 
 struct CompactNotificationRow: View {
-    @ObservedObject var droplet: GossipDroplet
+    @ObservedObject var droplet: MandoDroplet
     let notification: PhoneNotification
 
     var body: some View {

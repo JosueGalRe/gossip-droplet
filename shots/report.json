@@ -5,62 +5,62 @@
   },
   "activity" : [
     {
-      "at" : "2026-12-11T21:52:55Z",
+      "at" : "2026-12-12T21:11:51Z",
       "detail" : "register \"notifications\"",
       "refused" : false,
       "service" : "shortcuts"
     },
     {
-      "at" : "2026-12-11T21:52:55Z",
+      "at" : "2026-12-12T21:11:51Z",
       "detail" : "register \"clipboard\"",
       "refused" : false,
       "service" : "shortcuts"
     },
     {
-      "at" : "2026-12-11T21:52:55Z",
+      "at" : "2026-12-12T21:11:51Z",
       "detail" : "register \"ring\"",
       "refused" : false,
       "service" : "shortcuts"
     },
     {
-      "at" : "2026-12-11T21:52:55Z",
+      "at" : "2026-12-12T21:11:51Z",
       "detail" : "register \"messages\"",
       "refused" : false,
       "service" : "shortcuts"
     },
     {
-      "at" : "2026-12-11T21:52:55Z",
+      "at" : "2026-12-12T21:11:51Z",
       "detail" : "register \"code\"",
       "refused" : false,
       "service" : "shortcuts"
     },
     {
-      "at" : "2026-12-11T21:52:55Z",
-      "detail" : "set droplet.gossip.mutedApps",
+      "at" : "2026-12-12T21:11:51Z",
+      "detail" : "set droplet.mando.mutedApps",
       "refused" : false,
       "service" : "preferences"
     },
     {
-      "at" : "2026-12-11T21:52:55Z",
-      "detail" : "set droplet.gossip.mutedApps",
+      "at" : "2026-12-12T21:11:51Z",
+      "detail" : "set droplet.mando.mutedApps",
       "refused" : false,
       "service" : "preferences"
     },
     {
-      "at" : "2026-12-11T21:52:55Z",
-      "detail" : "set droplet.gossip.hiddenApps",
+      "at" : "2026-12-12T21:11:51Z",
+      "detail" : "set droplet.mando.hiddenApps",
       "refused" : false,
       "service" : "preferences"
     },
     {
-      "at" : "2026-12-11T21:52:55Z",
-      "detail" : "present \"gossip.notification\" (card)",
+      "at" : "2026-12-12T21:11:51Z",
+      "detail" : "present \"mando.notification\" (card)",
       "refused" : false,
       "service" : "hud"
     },
     {
-      "at" : "2026-12-11T21:52:55Z",
-      "detail" : "present \"gossip.notification\" (card)",
+      "at" : "2026-12-12T21:11:51Z",
+      "detail" : "present \"mando.notification\" (card)",
       "refused" : false,
       "service" : "hud"
     }
@@ -163,15 +163,15 @@
     ],
     "category" : "Productivity",
     "creator" : "Bryan Galdámez",
-    "icon" : "Gossip.icon",
-    "id" : "gossip",
+    "icon" : "Mando.icon",
+    "id" : "mando",
     "kit" : {
       "abi" : 1,
       "minAPI" : "1.35.0"
     },
     "minAppVersion" : "17.0.0",
-    "name" : "Gossip",
-    "summary" : "Your Android phone in the island or notch, via Gossip",
+    "name" : "Mando",
+    "summary" : "Your Android phone in the island or notch, via Mando",
     "surfaces" : [
       "shelf-widget",
       "hud",
@@ -180,8 +180,8 @@
       "menu-bar-extra",
       "settings-pane"
     ],
-    "typeID" : "gossip",
-    "version" : "1.8.0"
+    "typeID" : "mando",
+    "version" : "2.0.0"
   },
   "expandedSurfaces" : [
 
@@ -203,7 +203,7 @@
   ],
   "manifest" : {
     "loaded" : true,
-    "path" : "\/Users\/josuegalre\/projects\/personal\/gossip-droplet\/droplet.json",
+    "path" : "\/Users\/josuegalre\/projects\/personal\/mando-droplet\/droplet.json",
     "problem" : null
   },
   "mcpTools" : [
@@ -242,7 +242,7 @@
   "shelfWidgets" : [
     {
       "contentHeight" : "fixed(176.0)",
-      "id" : "gossip",
+      "id" : "mando",
       "preferredPairedWidth" : 220,
       "preferredSoloWidth" : 420,
       "systemImage" : "iphone",
@@ -250,25 +250,25 @@
     }
   ],
   "shots" : [
-    "\/Users\/josuegalre\/projects\/personal\/gossip-droplet\/shots\/overview.png",
-    "\/Users\/josuegalre\/projects\/personal\/gossip-droplet\/shots\/simulators.png",
-    "\/Users\/josuegalre\/projects\/personal\/gossip-droplet\/shots\/shelf-widget.png",
-    "\/Users\/josuegalre\/projects\/personal\/gossip-droplet\/shots\/live-activity.png",
-    "\/Users\/josuegalre\/projects\/personal\/gossip-droplet\/shots\/command-center.png",
-    "\/Users\/josuegalre\/projects\/personal\/gossip-droplet\/shots\/thunderstorm.png",
-    "\/Users\/josuegalre\/projects\/personal\/gossip-droplet\/shots\/desktop-backdrop.png",
-    "\/Users\/josuegalre\/projects\/personal\/gossip-droplet\/shots\/lock-screen.png",
-    "\/Users\/josuegalre\/projects\/personal\/gossip-droplet\/shots\/hud.png",
-    "\/Users\/josuegalre\/projects\/personal\/gossip-droplet\/shots\/expanded-surface.png",
-    "\/Users\/josuegalre\/projects\/personal\/gossip-droplet\/shots\/settings-pane.png",
-    "\/Users\/josuegalre\/projects\/personal\/gossip-droplet\/shots\/menu-bar.png",
-    "\/Users\/josuegalre\/projects\/personal\/gossip-droplet\/shots\/power-ups.png",
-    "\/Users\/josuegalre\/projects\/personal\/gossip-droplet\/shots\/host-a-i.png",
-    "\/Users\/josuegalre\/projects\/personal\/gossip-droplet\/shots\/mcp-tools.png",
-    "\/Users\/josuegalre\/projects\/personal\/gossip-droplet\/shots\/media-player.png",
-    "\/Users\/josuegalre\/projects\/personal\/gossip-droplet\/shots\/capabilities.png",
-    "\/Users\/josuegalre\/projects\/personal\/gossip-droplet\/shots\/preferences.png",
-    "\/Users\/josuegalre\/projects\/personal\/gossip-droplet\/shots\/activity.png"
+    "\/Users\/josuegalre\/projects\/personal\/mando-droplet\/shots\/overview.png",
+    "\/Users\/josuegalre\/projects\/personal\/mando-droplet\/shots\/simulators.png",
+    "\/Users\/josuegalre\/projects\/personal\/mando-droplet\/shots\/shelf-widget.png",
+    "\/Users\/josuegalre\/projects\/personal\/mando-droplet\/shots\/live-activity.png",
+    "\/Users\/josuegalre\/projects\/personal\/mando-droplet\/shots\/command-center.png",
+    "\/Users\/josuegalre\/projects\/personal\/mando-droplet\/shots\/thunderstorm.png",
+    "\/Users\/josuegalre\/projects\/personal\/mando-droplet\/shots\/desktop-backdrop.png",
+    "\/Users\/josuegalre\/projects\/personal\/mando-droplet\/shots\/lock-screen.png",
+    "\/Users\/josuegalre\/projects\/personal\/mando-droplet\/shots\/hud.png",
+    "\/Users\/josuegalre\/projects\/personal\/mando-droplet\/shots\/expanded-surface.png",
+    "\/Users\/josuegalre\/projects\/personal\/mando-droplet\/shots\/settings-pane.png",
+    "\/Users\/josuegalre\/projects\/personal\/mando-droplet\/shots\/menu-bar.png",
+    "\/Users\/josuegalre\/projects\/personal\/mando-droplet\/shots\/power-ups.png",
+    "\/Users\/josuegalre\/projects\/personal\/mando-droplet\/shots\/host-a-i.png",
+    "\/Users\/josuegalre\/projects\/personal\/mando-droplet\/shots\/mcp-tools.png",
+    "\/Users\/josuegalre\/projects\/personal\/mando-droplet\/shots\/media-player.png",
+    "\/Users\/josuegalre\/projects\/personal\/mando-droplet\/shots\/capabilities.png",
+    "\/Users\/josuegalre\/projects\/personal\/mando-droplet\/shots\/preferences.png",
+    "\/Users\/josuegalre\/projects\/personal\/mando-droplet\/shots\/activity.png"
   ],
   "surfaces" : [
     {

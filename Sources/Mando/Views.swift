@@ -18,7 +18,7 @@ enum BatterySymbol {
 }
 
 struct BatteryLabel: View {
-    let battery: GossipDevice.Battery
+    let battery: MandoDevice.Battery
 
     var body: some View {
         let status = battery.charging ? "Charging" : "On battery"
@@ -61,7 +61,7 @@ struct AppIcon: View {
 
 /// The sender's photo with the app's icon as a badge, or just the app's icon when there is no photo.
 struct SenderAvatar: View {
-    @ObservedObject var droplet: GossipDroplet
+    @ObservedObject var droplet: MandoDroplet
     let notification: PhoneNotification
     let size: CGFloat
 
@@ -80,7 +80,7 @@ struct SenderAvatar: View {
 
 /// The ways to act on a notification in one row: copy its code, open its link, a suggested reply, then the app's own buttons.
 struct QuickActions: View {
-    @ObservedObject var droplet: GossipDroplet
+    @ObservedObject var droplet: MandoDroplet
     let notification: PhoneNotification
     var limit = 4
 
@@ -169,7 +169,7 @@ struct Message: View {
 
 /// What every widget shows when the Mac app or phone is missing.
 struct ConnectionGate<Content: View>: View {
-    @ObservedObject var droplet: GossipDroplet
+    @ObservedObject var droplet: MandoDroplet
     @ViewBuilder let content: () -> Content
 
     var body: some View {
@@ -182,7 +182,7 @@ struct ConnectionGate<Content: View>: View {
         } else if droplet.phone == nil {
             HStack(spacing: DroppySpacing.sm) {
                 Message(text: "No phone paired")
-                Button("Pair a phone") { droplet.openInGossip("pair") }
+                Button("Pair a phone") { droplet.openInMando("pair") }
                     .buttonStyle(DroppyWashPillButtonStyle(height: DroppyWashSize.row, tone: .accent(AdaptiveColors.selectionBlueAuto)))
             }
         } else if let phone = droplet.phone, !phone.online, droplet.page == .home {
@@ -199,9 +199,9 @@ struct ConnectionGate<Content: View>: View {
 }
 
 private struct LastLocationView: View {
-    let droplet: GossipDroplet
+    let droplet: MandoDroplet
     let device: String
-    let fix: GossipDevice.LastLocation
+    let fix: MandoDevice.LastLocation
     var inPopover = false
 
     var body: some View {
@@ -245,7 +245,7 @@ private struct LastLocationView: View {
 }
 
 private struct PhoneStatus: View {
-    @ObservedObject var droplet: GossipDroplet
+    @ObservedObject var droplet: MandoDroplet
 
     var body: some View {
         if let phone = droplet.phone {
@@ -264,7 +264,7 @@ private struct PhoneStatus: View {
         }
     }
 
-    private func details(_ phone: GossipDevice) -> some View {
+    private func details(_ phone: MandoDevice) -> some View {
         let connection = HStack(spacing: DroppySpacing.sm) {
             ConnectionLabel(phone: phone)
             if let network = phone.network {
@@ -320,7 +320,7 @@ private struct PhoneStatus: View {
 
 /// The one widget: phone and battery in the header with its page switch, and the page below.
 struct PhoneWidget: View {
-    @ObservedObject var droplet: GossipDroplet
+    @ObservedObject var droplet: MandoDroplet
     let context: ShelfWidgetContext
     @State private var dropTargeted = false
     @State private var showingStatus = false
@@ -462,14 +462,14 @@ struct PhoneWidget: View {
     }
 
     /// How far the controls reach from the card's edge beside the camera: four 24pt choices and the options disc.
-    static let controlsWidth = CGFloat(GossipDroplet.Page.allCases.count) * DroppyWashChoiceButtonStyle.height
-        + CGFloat(GossipDroplet.Page.allCases.count - 1) * DroppyWashChoiceButtonStyle.spacing
+    static let controlsWidth = CGFloat(MandoDroplet.Page.allCases.count) * DroppyWashChoiceButtonStyle.height
+        + CGFloat(MandoDroplet.Page.allCases.count - 1) * DroppyWashChoiceButtonStyle.spacing
         + DroppySpacing.xsm + DroppyWashSize.header
 }
 
 /// How the phone is reached: a green dot on the local network, blue through the relay, grey when it is not.
 private struct ConnectionLabel: View {
-    let phone: GossipDevice
+    let phone: MandoDevice
 
     var body: some View {
         HStack(spacing: 4) {
@@ -490,7 +490,7 @@ private struct ConnectionLabel: View {
 
 /// Counts belong to the button that opens that inbox.
 private struct PageSwitch: View {
-    @ObservedObject var droplet: GossipDroplet
+    @ObservedObject var droplet: MandoDroplet
 
     var body: some View {
         HStack(spacing: DroppyWashChoiceButtonStyle.spacing) {
@@ -501,7 +501,7 @@ private struct PageSwitch: View {
         }
     }
 
-    private func segment(_ page: GossipDroplet.Page, symbol: String, label: String, count: Int = 0) -> some View {
+    private func segment(_ page: MandoDroplet.Page, symbol: String, label: String, count: Int = 0) -> some View {
         let wide = count > 9
         return Button { droplet.select(page) } label: { Image(systemName: symbol) }
             .buttonStyle(DroppyWashChoiceButtonStyle(isSelected: droplet.page == page, accent: AdaptiveColors.selectionBlueAuto, isIconOnly: true))
@@ -528,7 +528,7 @@ private struct PageSwitch: View {
 // MARK: - Notifications page
 
 private struct NotificationsPage: View {
-    @ObservedObject var droplet: GossipDroplet
+    @ObservedObject var droplet: MandoDroplet
     let context: ShelfWidgetContext
     @Environment(\.pageBodyHeight) private var pageBodyHeight
 
@@ -547,7 +547,7 @@ private struct NotificationsPage: View {
     /// Narrow: the newest that fit, each a button to the full widget with that one open, and the way to the rest.
     @ViewBuilder private var compactBody: some View {
         let list = droplet.previews
-        let fit = GossipDroplet.listRows(list.count, fitting: pageBodyHeight)
+        let fit = MandoDroplet.listRows(list.count, fitting: pageBodyHeight)
         if list.isEmpty {
             Message(text: "No notifications")
         } else {
@@ -569,7 +569,7 @@ private struct NotificationsPage: View {
 }
 
 struct PhoneSearch: View {
-    @ObservedObject var droplet: GossipDroplet
+    @ObservedObject var droplet: MandoDroplet
     @Binding var text: String
     let prompt: String
 
@@ -594,7 +594,7 @@ struct PhoneSearch: View {
 }
 
 private struct NotificationList: View {
-    @ObservedObject var droplet: GossipDroplet
+    @ObservedObject var droplet: MandoDroplet
     @State private var query = ""
 
     var body: some View {
@@ -693,7 +693,7 @@ private struct NotificationList: View {
 
 /// A notification gone from the phone in the last day.
 private struct PastNotificationRow: View {
-    @ObservedObject var droplet: GossipDroplet
+    @ObservedObject var droplet: MandoDroplet
     let past: PastNotification
     let now: Date
 
@@ -723,7 +723,7 @@ private struct PastNotificationRow: View {
 }
 
 struct NotificationOptions: View {
-    @ObservedObject var droplet: GossipDroplet
+    @ObservedObject var droplet: MandoDroplet
     let notification: PhoneNotification
 
     var body: some View {
@@ -754,7 +754,7 @@ struct NotificationOptions: View {
 
 /// One notification in the history: a click opens it on its own; reply and dismiss show under the pointer.
 private struct NotificationRow: View {
-    @ObservedObject var droplet: GossipDroplet
+    @ObservedObject var droplet: MandoDroplet
     let notification: PhoneNotification
     let now: Date
     @State private var hovering = false
@@ -827,7 +827,7 @@ private struct NotificationRow: View {
 
 /// A notification in progress: a call, a timer, a delivery or a download, with its progress or time and its buttons.
 struct LiveRow: View {
-    @ObservedObject var droplet: GossipDroplet
+    @ObservedObject var droplet: MandoDroplet
     let notification: PhoneNotification
 
     var body: some View {
@@ -902,7 +902,7 @@ struct LiveProgress: View {
 
 /// The playback position, advancing on its own while it plays; click or drag to seek.
 struct SeekBar: View {
-    @ObservedObject var droplet: GossipDroplet
+    @ObservedObject var droplet: MandoDroplet
     let durationMs: Int
     let interactive: Bool
     @State private var dragFraction: Double?
@@ -961,7 +961,7 @@ struct DragTrack: View {
 /// The phone's music volume: a speaker that shows the level and a short track to set it. Holds the level it set until
 /// the phone reports its own (its steps round it).
 struct VolumeBar: View {
-    @ObservedObject var droplet: GossipDroplet
+    @ObservedObject var droplet: MandoDroplet
     let level: Int
     @State private var dragFraction: Double?
     @State private var setLevel: Int?
@@ -1001,7 +1001,7 @@ struct VolumeBar: View {
 // MARK: - Menu bar
 
 struct PhoneMenu: View {
-    @ObservedObject var droplet: GossipDroplet
+    @ObservedObject var droplet: MandoDroplet
 
     var body: some View {
         VStack(alignment: .leading, spacing: DroppySpacing.sm) {
@@ -1016,7 +1016,7 @@ struct PhoneMenu: View {
                     }
                 }
                 Button(droplet.isRingingPhone ? "Stop ringing" : "Ring phone") { droplet.ringPhone() }
-                Button("Mirror phone…") { droplet.openInGossip("mirror") }
+                Button("Mirror phone…") { droplet.openInMando("mirror") }
                 if let hotspot = phone.hotspot {
                     Button(hotspot.enabled ? "Turn off hotspot" : "Turn on hotspot") { droplet.toggleHotspot() }
                         .disabled(droplet.hotspotRequested != nil)
@@ -1029,7 +1029,7 @@ struct PhoneMenu: View {
                 Text(droplet.isConnected ? "No phone paired" : "Mando isn't running")
                     .font(.system(size: 13))
             }
-            Button("Pair a phone…") { droplet.openInGossip("pair") }
+            Button("Pair a phone…") { droplet.openInMando("pair") }
         }
         .buttonStyle(.plain)
         .foregroundStyle(AdaptiveColors.primaryTextAuto)
@@ -1041,7 +1041,7 @@ struct PhoneMenu: View {
 /// Everything that acts on the phone itself, in Droppy's Liquid menu: ring it, its hotspot and Do Not Disturb, then its
 /// screen or one of its apps on the Mac (the apps that notified last, then every app).
 private struct PhoneOptions: View {
-    @ObservedObject var droplet: GossipDroplet
+    @ObservedObject var droplet: MandoDroplet
 
     var body: some View {
         DropletOptionsButton("Phone options") { items }
@@ -1077,7 +1077,7 @@ private struct PhoneOptions: View {
             })
         }
         items.append(DropletLiquidMenuItem(title: "Mirror the screen…", systemImage: "rectangle.on.rectangle",
-                                           beginsGroup: true) { droplet.openInGossip("mirror") })
+                                           beginsGroup: true) { droplet.openInMando("mirror") })
         items.append(DropletLiquidMenuItem(title: "Show files in Finder", systemImage: "folder") { droplet.showFilesInFinder() })
         if !droplet.transferHistory.isEmpty, !droplet.privatePreviews {
             let history = droplet.transferHistory.map { transfer in
@@ -1120,8 +1120,8 @@ private struct PhoneOptions: View {
 
 // MARK: - Settings
 
-struct GossipSettings: View {
-    @ObservedObject var droplet: GossipDroplet
+struct MandoSettings: View {
+    @ObservedObject var droplet: MandoDroplet
 
     var body: some View {
         DropletSettingsPane {
@@ -1212,7 +1212,7 @@ struct GossipSettings: View {
 
             DropletSettingsCard {
                 DropletControlRow(title: "Pair a new phone") {
-                    Button("Pair…") { droplet.openInGossip("pair") }
+                    Button("Pair…") { droplet.openInMando("pair") }
                 }
             }
         }
@@ -1220,7 +1220,7 @@ struct GossipSettings: View {
         .onDisappear { droplet.appsVisible(false) }
     }
 
-    private func automation(_ rule: GossipDroplet.Automation) -> Binding<Bool> {
+    private func automation(_ rule: MandoDroplet.Automation) -> Binding<Bool> {
         Binding(get: { droplet.enabled(rule) }, set: { droplet.setAutomation(rule, $0) })
     }
 

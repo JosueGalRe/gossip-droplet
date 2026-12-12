@@ -1,10 +1,10 @@
 import DroppyKit
 import SwiftUI
 
-/// What was copied on the phone, pinned first and then newest, from Gossip's clipboard history on this Mac. A click
+/// What was copied on the phone, pinned first and then newest, from Mando's clipboard history on this Mac. A click
 /// puts it back on the clipboard.
 struct ClipboardPage: View {
-    @ObservedObject var droplet: GossipDroplet
+    @ObservedObject var droplet: MandoDroplet
     let context: ShelfWidgetContext
     @Environment(\.pageBodyHeight) private var pageBodyHeight
     @State private var query = ""
@@ -18,7 +18,7 @@ struct ClipboardPage: View {
             Message(text: droplet.clipboardHistoryEnabled ? "Nothing copied on the phone yet" : "Clipboard history is off in Mando")
         } else if context.isCompact {
             // Narrow: the newest that fit, and the way to the rest.
-            let fit = GossipDroplet.listRows(entries.count, fitting: pageBodyHeight)
+            let fit = MandoDroplet.listRows(entries.count, fitting: pageBodyHeight)
             VStack(alignment: .leading, spacing: 2) {
                 ForEach(entries.prefix(fit.rows)) { ClipboardRow(droplet: droplet, entry: $0, now: Date()) }
                 if fit.seeAll {
@@ -49,7 +49,7 @@ struct ClipboardPage: View {
 
 /// Keep the copy action separate from the pin and delete menu.
 private struct ClipboardRow: View {
-    @ObservedObject var droplet: GossipDroplet
+    @ObservedObject var droplet: MandoDroplet
     let entry: ClipboardEntry
     let now: Date
 

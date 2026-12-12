@@ -2,12 +2,12 @@ import AppKit
 import DroppyKit
 import SwiftUI
 import Testing
-@testable import Gossip
+@testable import Mando
 
 struct AppsPageTests {
     @Test @MainActor func openingALongAppListMountsOnlyNearbyPickers() {
         let apps = (0..<240).map { (package: "example.\($0)", name: "App \($0)") }
-        let rows = SettingsAppRows(droplet: GossipDroplet.sample(), apps: apps)
+        let rows = SettingsAppRows(droplet: MandoDroplet.sample(), apps: apps)
         let page = NSHostingView(rootView: DropletSettingsPage { DropletSettingsCard { rows } })
         page.sizingOptions = []
         page.frame = NSRect(x: 0, y: 0, width: 620, height: 610)

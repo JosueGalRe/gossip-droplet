@@ -1,8 +1,8 @@
 import AppKit
 import Foundation
 
-/// A paired device as the Gossip Mac app reports it.
-struct GossipDevice: Decodable, Equatable, Identifiable {
+/// A paired device as the Mando Mac app reports it.
+struct MandoDevice: Decodable, Equatable, Identifiable {
     struct Battery: Decodable, Equatable {
         let level: Int
         let charging: Bool
@@ -21,7 +21,7 @@ struct GossipDevice: Decodable, Equatable, Identifiable {
     var hotspot: Hotspot? = nil
     /// A phone in Bluetooth range of this Mac.
     var near: Bool? = nil
-    /// Whether the phone locks this Mac when it leaves; absent while Lock on Leave is off in Gossip on the Mac.
+    /// Whether the phone locks this Mac when it leaves; absent while Lock on Leave is off in Mando on the Mac.
     var lockOnLeave: Bool? = nil
     /// How the phone is online, when it reports it.
     var network: Network? = nil
@@ -216,7 +216,7 @@ struct NowPlaying: Decodable, Equatable {
     }
 }
 
-/// A contact on the phone with a number, as Gossip's contact search finds it.
+/// A contact on the phone with a number, as Mando's contact search finds it.
 struct PhoneContact: Decodable, Equatable, Identifiable {
     let name: String
     let number: String
@@ -276,8 +276,8 @@ struct ChatMessage: Decodable, Equatable, Identifiable {
     let unconfirmed: Bool?
 }
 
-/// Something copied on the phone, from Gossip's clipboard history on this Mac. `text` is cut to 500 characters; copying
-/// it asks Gossip for the whole.
+/// Something copied on the phone, from Mando's clipboard history on this Mac. `text` is cut to 500 characters; copying
+/// it asks Mando for the whole.
 struct ClipboardEntry: Decodable, Equatable, Identifiable {
     let id: String
     let text: String
@@ -321,7 +321,7 @@ struct LowBatteryLatch {
     }
 }
 
-/// An app on the phone that has a launcher icon, as Gossip's app catalog has it.
+/// An app on the phone that has a launcher icon, as Mando's app catalog has it.
 struct PhoneApp: Decodable, Equatable, Identifiable {
     let package: String
     let label: String
@@ -330,7 +330,7 @@ struct PhoneApp: Decodable, Equatable, Identifiable {
     var id: String { package }
 }
 
-/// A file going to or coming from the phone, as Gossip reports it (`file.transfer`).
+/// A file going to or coming from the phone, as Mando reports it (`file.transfer`).
 struct FileTransfer: Decodable, Equatable, Identifiable {
     let transferId: String
     let deviceId: String
@@ -375,7 +375,7 @@ struct FileOffer: Decodable, Equatable, Identifiable {
     var id: String { transferId }
 }
 
-extension GossipDroplet {
+extension MandoDroplet {
     /// The transfers worth a row: finished outgoing ones for half a minute, received files for ten, the rest while they run.
     nonisolated static func keepTransfer(_ transfer: FileTransfer, now: Date) -> Bool {
         !transfer.isFinished || transfer.expiresAt > now

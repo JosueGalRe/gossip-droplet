@@ -5,7 +5,7 @@ import SwiftUI
 /// The strip: the sender's photo (or the app's icon) on the left wing, the app's name on the right, nothing across the
 /// camera housing.
 struct NotificationStrip: View {
-    @ObservedObject var droplet: GossipDroplet
+    @ObservedObject var droplet: MandoDroplet
     let notification: PhoneNotification
 
     var body: some View {
@@ -24,7 +24,7 @@ struct NotificationStrip: View {
 /// a suggested reply, the app's own buttons). Compact it shows three lines and times out; a click opens it with all the
 /// text, the picture large and every button, and it stays until closed.
 struct NotificationCard: View {
-    @ObservedObject var droplet: GossipDroplet
+    @ObservedObject var droplet: MandoDroplet
     let notification: PhoneNotification
     let layout: Layout
     let expanded: Bool
@@ -157,7 +157,7 @@ struct NotificationCard: View {
 /// A call: who is calling, how long it has lasted once answered, and the dialer's own buttons (Answer, Decline, Hang up).
 /// The audio stays on the phone.
 struct CallCard: View {
-    @ObservedObject var droplet: GossipDroplet
+    @ObservedObject var droplet: MandoDroplet
     let notification: PhoneNotification
 
     var body: some View {
@@ -219,7 +219,7 @@ struct BatteryStrip: View {
 
 /// The compact activity's left wing: the live notification's photo or icon.
 struct ActivityLeading: View {
-    @ObservedObject var droplet: GossipDroplet
+    @ObservedObject var droplet: MandoDroplet
 
     var body: some View {
         if let notification = droplet.activityNotification {
@@ -230,7 +230,7 @@ struct ActivityLeading: View {
 
 /// The right wing: a progress ring, a running time, or the call or live symbol.
 struct ActivityTrailing: View {
-    @ObservedObject var droplet: GossipDroplet
+    @ObservedObject var droplet: MandoDroplet
     /// How far the ring moves into the row's round end, where Droppy's own rings sit.
     var ringShift: CGFloat = 0
 
@@ -254,7 +254,7 @@ struct ActivityTrailing: View {
 /// The round mark beside one of Droppy's own activities: the ring at the size of Droppy's, or the symbol (a running time
 /// doesn't fit there).
 struct ActivityCompanion: View {
-    @ObservedObject var droplet: GossipDroplet
+    @ObservedObject var droplet: MandoDroplet
     let ringDiameter: CGFloat
     let slotSize: CGSize
 

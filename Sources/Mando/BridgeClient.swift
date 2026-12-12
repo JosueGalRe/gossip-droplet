@@ -1,9 +1,9 @@
 import Darwin
 import Foundation
 
-/// Client for the Gossip Mac app's local API (`DroppyBridge` in the Gossip fork): newline-delimited JSON over a Unix
-/// socket in Gossip's Application Support folder. Gossip only accepts processes signed by Droppy's team, so this
-/// connects from inside Droppy and is refused from the harness. Retries every few seconds while Gossip is not running.
+/// Client for Mando's local API (`DroppyBridge`): newline-delimited JSON over the same Unix socket as the previous
+/// Gossip fork. Mando only accepts processes signed by Droppy's team, so this
+/// connects from inside Droppy and is refused from the harness. Retries every few seconds while Mando is not running.
 @MainActor
 final class BridgeClient {
     static var socketPath: String {
@@ -95,7 +95,7 @@ final class BridgeClient {
         guard fd >= 0 else { return }
         var chunk = [UInt8](repeating: 0, count: 64 * 1024)
         let count = Darwin.read(fd, &chunk, chunk.count)
-        // 0 is Gossip closing its end (quit, or it refused us); the timer reconnects.
+        // 0 is Mando closing its end (quit, or it refused us); the timer reconnects.
         guard count > 0 else { disconnect(); return }
         buffer.append(contentsOf: chunk[0..<count])
         while let newline = buffer.firstIndex(of: 0x0A) {
