@@ -53,7 +53,7 @@ extension GossipDroplet: ThunderstormProviding {
 
     public func performThunderstormAction(resultID: String, actionID: String?,
                                           context: DropletThunderstormActionContext) async -> DropletThunderstormOutcome {
-        guard isConnected, phone != nil else { return .failed("Gossip isn't running on this Mac, or no phone is paired.") }
+        guard isConnected, phone != nil else { return .failed("Mando isn't running on this Mac, or no phone is paired.") }
         switch resultID {
         case "ring": ringPhone()
         case "code":

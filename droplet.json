@@ -1,9 +1,9 @@
 {
   "id": "gossip",
   "name": "Gossip",
-  "version": "1.9.0",
-  "summary": "Your Android phone in the island or notch, via Gossip",
-  "description": "Shows the notifications, battery, media, SMS conversations and clipboard history of the Android phone paired with the Gossip Mac app. Read and reply to recent chat notifications, open supported conversations on the Mac, automate previews and alerts by proximity and connection, or find the phone using its last shared location. Ring the phone, control its media from the shelf and Droppy's own player, find contacts and apps in Thunderstorm, and send files to the phone. Includes Command Center tiles and optional AI tools. Needs the Gossip fork with its Droppy bridge running on this Mac.",
+  "version": "1.9.1",
+  "summary": "Your Android phone in the island or notch, via Mando",
+  "description": "Shows the notifications, battery, media, SMS conversations and clipboard history of the Android phone paired with Mando on this Mac. Read and reply to recent chat notifications, open supported conversations on the Mac, automate previews and alerts by proximity and connection, or find the phone using its last shared location. Ring the phone, control its media from the shelf and Droppy's own player, find contacts and apps in Thunderstorm, and send files to the phone. Includes Command Center tiles and optional AI tools. Also works with the previous Gossip fork that includes the Droppy bridge.",
   "category": "Productivity",
   "kit": {
     "abi": 1,

@@ -1,8 +1,8 @@
 # Gossip for Droppy
 
 Your Android phone in the Dynamic Island or notch. A [Droppy](https://getdroppy.app) droplet for
-[**the Gossip fork**](https://github.com/JosueGalRe/gossip): it shows what
-Gossip mirrors from your phone and lets you act on it without leaving what
+[**Mando**](https://github.com/JosueGalRe/gossip): it shows what
+Mando mirrors from your phone and lets you act on it without leaving what
 you're doing.
 
 <p align="center">
@@ -26,7 +26,7 @@ you're doing.
 - **Automations:** in Gossip's Droppy settings, hide previews away from Bluetooth range, silence notification cards
   nearby, or get alerts after eight seconds disconnected or reconnected. Each rule starts off.
 - **Last location:** on the phone, select the Mac, open **More** and turn on **Share last location**. Allow approximate
-  location and keep sync running. Gossip requests network fixes about every 15 minutes after movement and shares only
+  location and keep sync running. Mando requests network fixes about every 15 minutes after movement and shares only
   the latest with that Mac. Pause or restart stops sharing. Click the battery for the saved time, accuracy, Maps and
   **Forget location**. Home also shows the last fix offline. Hidden previews hide the location too.
 - **Private previews:** switch on Hide previews from the phone menu or battery popover before presenting.
@@ -34,7 +34,7 @@ you're doing.
   privacy settings hide these indicators. Opening a message or notification explicitly reveals its contents.
 - **Drafts:** replies and texts stay in memory until confirmed or the droplet unloads. Check your phone before resending
   an unconfirmed message. A reply confirmation means Android handed it to the app, not that the recipient read it.
-- **Clipboard:** search the first 500 characters of phone copies, pin a copy or remove it from Gossip on this Mac.
+- **Clipboard:** search the first 500 characters of phone copies, pin a copy or remove it from Mando on this Mac.
 - **Media controls** for whatever the phone is playing, also in Droppy's own
   player: the Music widget, the floating player, the lock screen and lyrics.
 - **Files and links:** drop files on the widget to send them to the phone,
@@ -46,7 +46,7 @@ you're doing.
 - **Command Center tiles** for the phone's battery, ringing, Do Not Disturb and
   hotspot.
 - **Summaries** of long notification lists by Apple Intelligence, on this Mac.
-- **Ring the phone**, and open Gossip's mirroring and pairing.
+- **Ring the phone**, and open Mando's mirroring and pairing.
 - The phone's battery on the **lock screen**, and a **Phone menu** in the
   menu bar.
 - **Shortcuts:** Ring, Messages, Notifications, Clipboard and Copy code take a global
@@ -56,10 +56,10 @@ you're doing.
 ## Requirements
 
 - [Droppy](https://getdroppy.app) 17.0 with DroppyKit 1.35 or later.
-- [The Gossip fork](https://github.com/JosueGalRe/gossip#getting-the-fork)
-  running on the same Mac and paired with your Android phone. Upstream
-  Gossip doesn't have the bridge this droplet talks to.
-  Update both Gossip apps for chat history, native chat links, reply confirmations and location sharing.
+- [Mando](https://github.com/JosueGalRe/gossip#getting-the-fork) running on the same Mac and paired with your Android phone.
+  The widget opens Mando first and falls back to the previous Gossip fork. Droppy's player recognizes both.
+  Upstream Gossip doesn't have the bridge this droplet talks to.
+  Update both devices for chat history, native chat links, reply confirmations and location sharing.
   Clipboard edits, automatic privacy, SMS confirmations and
   transfer retries require bridge version 2 on the Mac.
 

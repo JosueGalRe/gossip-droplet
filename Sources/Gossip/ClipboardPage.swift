@@ -15,7 +15,7 @@ struct ClipboardPage: View {
             Label("Clipboard previews hidden", systemImage: "eye.slash")
                 .font(.system(size: 12))
         } else if droplet.clipboardHistory.isEmpty {
-            Message(text: droplet.clipboardHistoryEnabled ? "Nothing copied on the phone yet" : "Clipboard history is off in Gossip")
+            Message(text: droplet.clipboardHistoryEnabled ? "Nothing copied on the phone yet" : "Clipboard history is off in Mando")
         } else if context.isCompact {
             // Narrow: the newest that fit, and the way to the rest.
             let fit = GossipDroplet.listRows(entries.count, fitting: pageBodyHeight)

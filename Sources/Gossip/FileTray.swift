@@ -14,7 +14,7 @@ extension GossipDroplet: FileTrayActionProviding {
 
     /// Runs until the phone has every file, so the orb shows the real progress.
     public func performFileTrayAction(_ actionID: String, context: DropletFileTrayActionContext) async -> DropletFileTrayActionOutcome {
-        guard let phone, phone.online else { return .failed("No phone is connected to Gossip.") }
+        guard let phone, phone.online else { return .failed("No phone is connected to Mando.") }
         guard context.files.count <= Self.maxFilesPerDrop else { return .failed("Send up to \(Self.maxFilesPerDrop) files at once.") }
         let earlier = Set(transfers.map(\.id))
         guard receiveDrop(context.files.isEmpty ? context.links.map(\.url) : context.files) else {

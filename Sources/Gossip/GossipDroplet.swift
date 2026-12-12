@@ -28,6 +28,7 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
     static let widgetID: ShelfWidgetID = "gossip"
     static let notificationHUDID = "gossip.notification"
     static let batteryHUDID = "gossip.battery"
+    private static let macAppIDs = ["io.github.josuegalre.mando", "dev.vmd1.gossip.Gossip"]
 
     /// Home first: the phone at a glance, what is going on and what is playing. Then the notification history, the
     /// SMS conversations and what was copied on the phone.
@@ -508,10 +509,10 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
                   let deviceId = object["deviceId"] as? String, let reason = object["reason"] as? String else { return }
             let name = phoneName(deviceId)
             let message = switch reason {
-            case "disabled": "Turn on Files on your Mac in Gossip on \(name)."
-            case "no_permission": "Allow Gossip all files access on \(name)."
-            case "timeout": "\(name) didn't answer. Check that Gossip is up to date and running there."
-            default: "Gossip couldn't show \(name)'s files in Finder."
+            case "disabled": "Turn on Files on your Mac in Mando on \(name)."
+            case "no_permission": "Allow Mando all files access on \(name)."
+            case "timeout": "\(name) didn't answer. Check that Mando is up to date and running there."
+            default: "Mando couldn't show \(name)'s files in Finder."
             }
             host?.feedback.play(.failure)
             postBanner("gossip.files", title: "Files", body: message, symbol: "folder.badge.questionmark")
@@ -659,11 +660,18 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
         host?.shelf.close()
     }
 
-    func launchGossip() {
-        if let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "dev.vmd1.gossip.Gossip") {
+    static func macAppURL(lookup: (String) -> URL?) -> URL? {
+        for id in macAppIDs {
+            if let url = lookup(id) { return url }
+        }
+        return nil
+    }
+
+    func launchMacApp() {
+        if let app = Self.macAppURL(lookup: NSWorkspace.shared.urlForApplication(withBundleIdentifier:)) {
             openMacApp(app)
         } else {
-            postBanner("gossip.missing", title: "Gossip isn't installed", body: "Install Gossip on this Mac first.", symbol: "iphone")
+            postBanner("gossip.missing", title: "Mando isn't installed", body: "Install Mando on this Mac first.", symbol: "iphone")
         }
     }
 
@@ -928,7 +936,7 @@ public final class GossipDroplet: NSObject, ObservableObject, Droplet {
     }
 
     func remove(_ entry: ClipboardEntry) async {
-        guard await DropletConfirmationDialog.confirm(title: "Delete clipboard entry?", message: "This removes the copy from Gossip on this Mac.",
+        guard await DropletConfirmationDialog.confirm(title: "Delete clipboard entry?", message: "This removes the copy from the Mac's clipboard history.",
                                                       confirmTitle: "Delete", symbol: "trash", isDestructive: true) else { return }
         client?.send(["type": "clipboard.remove", "id": entry.id])
     }
@@ -1848,13 +1856,13 @@ extension GossipDroplet: LockScreenStatusProviding {
 }
 
 extension GossipDroplet: MediaPlayerIntegrating {
-    /// Gossip's Mac app is the phone's Now Playing session on this Mac while this droplet is connected (Droppy's player
+    /// The Mac app is the phone's Now Playing session on this Mac while this droplet is connected (Droppy's player
     /// follows the system's Now Playing app), so there is no now-playing feed: a second one drew the song twice in the
     /// notch. The droplet fills in the queue, shuffle and repeat, and takes the transport.
     public var mediaPlayerDescriptor: DropletMediaPlayerDescriptor {
         DropletMediaPlayerDescriptor(
-            displayName: "Gossip",
-            bundleIdentifiers: ["dev.vmd1.gossip.Gossip"],
+            displayName: "Mando",
+            bundleIdentifiers: Self.macAppIDs,
             capabilities: [.customTransport, .shuffle, .repeatMode, .repeatOne, .queue, .queuePlayItem],
             symbolName: "iphone"
         )
@@ -1949,7 +1957,7 @@ extension GossipDroplet: MCPToolProviding {
         guard offersAITools else {
             throw ToolError("Gossip's AI tools are off. Switch on \"Offer the phone to AI apps\" in Gossip's settings in Droppy.")
         }
-        guard isConnected, let phone else { throw ToolError("Gossip isn't running on this Mac, or no phone is paired.") }
+        guard isConnected, let phone else { throw ToolError("Mando isn't running on this Mac, or no phone is paired.") }
         let arguments = (try? JSONSerialization.jsonObject(with: Data(argumentsJSON.utf8))) as? [String: Any] ?? [:]
         let iso = ISO8601DateFormatter()
         switch name {

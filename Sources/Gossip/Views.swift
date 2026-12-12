@@ -167,7 +167,7 @@ struct Message: View {
     }
 }
 
-/// What every widget shows instead of its content when Gossip or the phone is missing.
+/// What every widget shows when the Mac app or phone is missing.
 struct ConnectionGate<Content: View>: View {
     @ObservedObject var droplet: GossipDroplet
     @ViewBuilder let content: () -> Content
@@ -175,8 +175,8 @@ struct ConnectionGate<Content: View>: View {
     var body: some View {
         if !droplet.isConnected {
             VStack(spacing: DroppySpacing.sm) {
-                Message(text: "Waiting for Gossip on this Mac…")
-                Button("Open Gossip") { droplet.launchGossip() }
+                Message(text: "Waiting for Mando on this Mac…")
+                Button("Open Mando") { droplet.launchMacApp() }
                     .buttonStyle(DroppyWashPillButtonStyle(height: DroppyWashSize.row))
             }
         } else if droplet.phone == nil {
@@ -1026,7 +1026,7 @@ struct PhoneMenu: View {
                 }
                 Button("Messages") { droplet.reveal(.messages) }
             } else {
-                Text(droplet.isConnected ? "No phone paired" : "Gossip isn't running")
+                Text(droplet.isConnected ? "No phone paired" : "Mando isn't running")
                     .font(.system(size: 13))
             }
             Button("Pair a phone…") { droplet.openInGossip("pair") }
@@ -1140,7 +1140,7 @@ struct GossipSettings: View {
                 DropletToggleRow(title: "Hide previews", subtitle: "Open an item to read it.",
                                  isOn: Binding(get: { droplet.manualPrivacy }, set: { droplet.setPrivacy(manual: $0) }))
                 DropletToggleRow(title: "Hide previews while sharing",
-                                 subtitle: droplet.bridgeVersion < 2 ? "Requires the updated Gossip app on this Mac." : "Detects mirrored displays and supported sharing indicators.",
+                                 subtitle: droplet.bridgeVersion < 2 ? "Requires the updated Mando app on this Mac." : "Detects mirrored displays and supported sharing indicators.",
                                  isOn: Binding(get: { droplet.autoPrivacy }, set: { droplet.setPrivacy(automatic: $0) }))
                 DropletToggleRow(title: "Quiet apps running on this Mac", subtitle: "Keeps their alerts in the shelf unless marked as favorites.",
                                  isOn: Binding(get: { droplet.quietMacApps }, set: { droplet.setPreference($0, forKey: "quietMacApps") }))

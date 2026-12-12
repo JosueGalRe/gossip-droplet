@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.9.1] - 2026-12-12
+
+- Open Mando from the phone widget, falling back to the previous Gossip app when Mando isn't installed.
+- Recognize either Mac app in Droppy's media player.
+
 ## [1.9.0] - 2026-12-12
 
 - Added the ••• menu to the battery popover for quick access to phone controls and apps in compact layouts.

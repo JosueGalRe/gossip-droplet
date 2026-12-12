@@ -17,6 +17,18 @@ struct HomeRowTests {
 }
 
 struct ContinuityTests {
+    @Test @MainActor func prefersMandoAndRecognizesBothMacPlayers() {
+        let mando = URL(fileURLWithPath: "/Applications/Mando.app")
+        let gossip = URL(fileURLWithPath: "/Applications/Gossip.app")
+        var installed = ["io.github.josuegalre.mando": mando, "dev.vmd1.gossip.Gossip": gossip]
+        let players = GossipDroplet.sample().mediaPlayerDescriptor.bundleIdentifiers
+        #expect(Set(players) == Set(installed.keys))
+        #expect(GossipDroplet.macAppURL { installed[$0] } == mando)
+        installed.removeValue(forKey: "io.github.josuegalre.mando")
+        #expect(GossipDroplet.macAppURL { installed[$0] } == gossip)
+        #expect(GossipDroplet.macAppURL { _ in nil } == nil)
+    }
+
     @Test @MainActor func openingARedactedPreviewRestoresOnlyItsOwnDraft() throws {
         let droplet = GossipDroplet.sample()
         let notification = try #require(droplet.notifications.first { $0.hasReply })
