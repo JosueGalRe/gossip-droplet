@@ -15,7 +15,8 @@ you're doing.
 
 ## What it does
 
-- **Phone widget:** click the battery for connection details. Use the bell and message badges to open the right inbox.
+- **Phone widget:** click the battery for connection details, then **•••** for phone controls and apps, even when
+  Phone shares a row with other widgets. Use the bell and message badges to open the right inbox.
 - **Notifications:** close a card on the Mac with ×, or use the crossed bell to dismiss it on Android.
   Search recent and earlier notifications, prioritize a sender or app, or choose Announce, Show only or Hidden.
 - **App chats:** open a notification to read the messages Android included and reply while its reply action is live.

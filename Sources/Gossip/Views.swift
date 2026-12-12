@@ -250,30 +250,9 @@ private struct PhoneStatus: View {
     var body: some View {
         if let phone = droplet.phone {
             VStack(alignment: .leading, spacing: DroppySpacing.md) {
-                VStack(alignment: .leading, spacing: DroppySpacing.xsm) {
-                    HStack(spacing: DroppySpacing.sm) {
-                        Text(phone.name)
-                            .font(.system(size: 13, weight: .semibold))
-                            .lineLimit(1)
-                            .help(phone.name)
-                        Spacer(minLength: 0)
-                        if let battery = phone.battery {
-                            BatteryLabel(battery: battery).fixedSize()
-                        }
-                    }
-                    HStack(spacing: DroppySpacing.md) {
-                        ConnectionLabel(phone: phone)
-                        if let network = phone.network {
-                            HStack(spacing: DroppySpacing.xs) {
-                                Image(systemName: network.symbol, variableValue: network.fraction)
-                                    .accessibilityHidden(true)
-                                Text(network.label)
-                            }
-                        }
-                        if phone.near == true { Label("Nearby", systemImage: "dot.radiowaves.left.and.right") }
-                    }
-                    .font(.system(size: 11))
-                    .foregroundStyle(AdaptiveColors.notchSurfaceSecondaryText)
+                HStack(spacing: DroppySpacing.xsm) {
+                    details(phone)
+                    if droplet.isConnected { PhoneOptions(droplet: droplet) }
                 }
                 privacy
                 if !droplet.privatePreviews, let fix = phone.location, fix.mapsURL != nil {
@@ -282,6 +261,39 @@ private struct PhoneStatus: View {
             }
             .padding(DroppySpacing.md)
             .frame(idealWidth: 248, maxWidth: 248, alignment: .leading)
+        }
+    }
+
+    private func details(_ phone: GossipDevice) -> some View {
+        let connection = HStack(spacing: DroppySpacing.sm) {
+            ConnectionLabel(phone: phone)
+            if let network = phone.network {
+                Label {
+                    Text(network.label)
+                } icon: {
+                    Image(systemName: network.symbol, variableValue: network.fraction)
+                        .accessibilityHidden(true)
+                }
+            }
+            if phone.near == true { Label("Nearby", systemImage: "dot.radiowaves.left.and.right") }
+        }
+        return VStack(alignment: .leading, spacing: DroppySpacing.xsm) {
+            HStack(spacing: DroppySpacing.xsm) {
+                Text(phone.name)
+                    .font(.system(size: 13, weight: .semibold))
+                    .lineLimit(1)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .help(phone.name)
+                if let battery = phone.battery {
+                    BatteryLabel(battery: battery).fixedSize()
+                }
+            }
+            ViewThatFits(in: .horizontal) {
+                connection
+                connection.labelStyle(.titleOnly)
+            }
+            .font(.system(size: 11))
+            .foregroundStyle(AdaptiveColors.notchSurfaceSecondaryText)
         }
     }
 
