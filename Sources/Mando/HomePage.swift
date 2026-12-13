@@ -38,7 +38,7 @@ struct HomePage: View {
         let live = droplet.liveNotifications.first
         let rows = HomeRows(height: pageBodyHeight, offers: droplet.fileOffers.count, transfers: droplet.transfers.count,
                             call: live?.live?.isCall == true, activity: live != nil, latest: latest.count,
-                            playing: droplet.currentMedia != nil)
+                            playing: droplet.showsHomeMedia(paired: context.isPaired))
         VStack(alignment: .leading, spacing: DroppySpacing.xs) {
             if rows.live, let live, live.live?.isCall == true { liveTile(live) }
             if rows.files > 0 { FileRows(droplet: droplet, limit: rows.files) }
@@ -53,11 +53,13 @@ struct HomePage: View {
             if rows.media {
                 MediaTile(droplet: droplet, compact: context.isCompact, expanded: rows.expandedPlayer && !context.isCompact)
                     .frame(maxHeight: .infinity, alignment: .bottom)
+                    .transition(DroppyTransition.element)
             } else if rows.files == 0, !rows.live, latest.isEmpty {
                 Message(text: "Nothing new on the phone")
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .animation(DroppyAnimation.notchOpen, value: rows.media)
     }
 
     private func liveTile(_ notification: PhoneNotification) -> some View {

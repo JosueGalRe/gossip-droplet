@@ -4,6 +4,27 @@ import Testing
 @testable import Mando
 
 struct HomeRowTests {
+    @Test @MainActor func sharedRowGivesMusicSpaceBackToNotificationsWhileDroppyControlsThePhone() {
+        let droplet = MandoDroplet.sample()
+        func rows(paired: Bool) -> HomeRows {
+            HomeRows(height: 116, offers: 0, transfers: 0, call: false, activity: false, latest: 3,
+                     playing: droplet.showsHomeMedia(paired: paired))
+        }
+
+        #expect(rows(paired: true).media)
+        droplet.mediaSessionDidActivate(bundleIdentifier: "io.github.josuegalre.mando")
+        #expect(!rows(paired: true).media)
+        #expect(rows(paired: true).notifications == 3)
+        #expect(rows(paired: false).media)
+        droplet.mediaSessionDidDeactivate()
+        #expect(rows(paired: true).media)
+        #expect(rows(paired: true).notifications == 2)
+        droplet.mediaSessionDidActivate(bundleIdentifier: "dev.vmd1.gossip.gossip")
+        #expect(!rows(paired: true).media)
+        droplet.deactivate()
+        #expect(rows(paired: true).media)
+    }
+
     @Test func keepsMessagesAheadOfMusicAndNeverSplitsARow() {
         for height in [116.0, 120, 124, 140] {
             let usual = HomeRows(height: height, offers: 0, transfers: 0, call: false, activity: true, latest: 5, playing: true)

@@ -35,8 +35,9 @@ you're doing.
 - **Drafts:** replies and texts stay in memory until confirmed or the droplet unloads. Check your phone before resending
   an unconfirmed message. A reply confirmation means Android handed it to the app, not that the recipient read it.
 - **Clipboard:** search the first 500 characters of phone copies, pin a copy or remove it from Mando on this Mac.
-- **Media controls** for whatever the phone is playing, also in Droppy's own
-  player: the Music widget, the floating player, the lock screen and lyrics.
+- **Media controls:** when Droppy controls the phone, a shared Phone widget gives the song's row
+  back to notifications. The controls return when Droppy switches players. Open Phone on its own
+  to see the controls anytime.
 - **Files and links:** drop files on the widget to send them to the phone,
   or drag them to **Send to phone** in the file tray, take the phone's files
   from a banner, open a link on the phone, and browse the phone's storage in

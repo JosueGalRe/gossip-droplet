@@ -155,6 +155,7 @@ public final class MandoDroplet: NSObject, ObservableObject, Droplet {
     @Published private(set) var summaries: [String: NotificationSummary.State] = [:]
     private var summaryTasks: [String: Task<Void, Never>] = [:]
     @Published private(set) var nowPlaying: [String: NowPlaying] = [:]
+    @Published private var droppyControlsPhone = false
     @Published private var drafts = Drafts()
     private var sendTimeouts: [String: Task<Void, Never>] = [:]
     var replyText: String {
@@ -288,6 +289,7 @@ public final class MandoDroplet: NSObject, ObservableObject, Droplet {
         host?.notifications.withdrawAll()
         activitySubject.send(nil)
         lockScreenSubject.send(nil)
+        droppyControlsPhone = false
         mediaPlayerSubject.send(.empty)
         host = nil
     }
@@ -944,6 +946,10 @@ public final class MandoDroplet: NSObject, ObservableObject, Droplet {
 
 
     // MARK: Media
+
+    func showsHomeMedia(paired: Bool) -> Bool {
+        !(paired && droppyControlsPhone) && currentMedia != nil
+    }
 
     /// The phone's session, playing ones first.
     var currentMedia: (deviceID: String, playing: NowPlaying)? {
@@ -1686,6 +1692,9 @@ extension MandoDroplet {
                                                   volume: 45, shuffle: false, repeatMode: "off",
                                                   queue: [.init(id: "1", title: "Midnight City", artist: "M83", current: true),
                                                           .init(id: "2", title: "Wait", artist: "M83", current: false)])]
+        if ProcessInfo.processInfo.environment["MANDO_SAMPLE_DROPPY_PLAYER"] != nil {
+            droplet.mediaSessionDidActivate(bundleIdentifier: macAppIDs[0])
+        }
         if ProcessInfo.processInfo.environment["MANDO_SAMPLE_NOSONG"] != nil {
             // A media session left open with no song: home shows no player.
             droplet.nowPlaying = ["pixel": NowPlaying(title: "", artist: "", isPlaying: false, positionMs: 0,
@@ -1870,6 +1879,14 @@ extension MandoDroplet: MediaPlayerIntegrating {
 
     public var mediaPlayerState: AnyPublisher<DropletMediaPlayerState, Never> {
         mediaPlayerSubject.eraseToAnyPublisher()
+    }
+
+    public func mediaSessionDidActivate(bundleIdentifier: String) {
+        droppyControlsPhone = true
+    }
+
+    public func mediaSessionDidDeactivate() {
+        droppyControlsPhone = false
     }
 
     public func performMediaTransport(_ command: DropletMediaTransportCommand) -> Bool {
