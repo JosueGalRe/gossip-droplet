@@ -408,8 +408,13 @@ public final class MandoDroplet: NSObject, ObservableObject, Droplet {
             checkBattery()
             publishLockScreen()
         case "notification.posted":
-            guard let posted = try? decoder.decode(PhoneNotification.self, from: line) else { return }
+            guard var posted = try? decoder.decode(PhoneNotification.self, from: line) else { return }
             let previous = notifications.first { $0.key == posted.key }
+            // A reply-only snapshot may use the phone owner's name as the notification title.
+            if posted.chatTitle == nil, posted.chatId != nil, posted.messages?.last?.outgoing == true,
+               let previous, previous.replyTarget == posted.replyTarget {
+                posted.chatTitle = previous.chatTitle ?? previous.headline
+            }
             if focusedKey == posted.key, focusedNotification?.replyTarget != posted.replyTarget { unfocus() }
             if showsNotifications, !isHidden(posted.appPackage) { appChats.receive(posted) }
             if archivedChat?.replyTarget == posted.replyTarget {

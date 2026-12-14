@@ -82,6 +82,40 @@ struct AppChatsTests {
         #expect(first.privatePreview.chatId == nil && first.privatePreview.messages == nil)
     }
 
+    @Test(arguments: [false, true])
+    func ownReplyAppearsOnceEvenWhenThePhoneNamesTheSender(echoFirst: Bool) {
+        var chats = AppChats()
+        let first = post("n", chat: "dm")
+        chats.receive(first)
+        let reply = AppMessage(timestamp: 1000, sender: nil, text: first.body, outgoing: true)
+        var update = post("n", chat: "dm", title: "You")
+        update.messages = [AppMessage(timestamp: 1200, sender: "You", text: reply.text, outgoing: true)]
+        if echoFirst { chats.receive(update) }
+        chats.append(reply, to: AppChatID(first))
+        chats.receive(update)
+        #expect(chats[update].map(\.outgoing) == [false, true])
+    }
+
+    @Test @MainActor func replyOnlyUpdateKeepsTheRecipientForTheSameChat() throws {
+        let model = MandoDroplet.sample()
+        model.handle(Data(#"{"type":"notification.posted","id":"n","deviceId":"pixel","chatId":"dm","title":"Ana","body":"Hi","appPackage":"chat","appName":"Chat","hasReply":true,"timestamp":100}"#.utf8))
+        model.open(try #require(model.notifications.first { $0.id == "n" }))
+        func echo(chat: String) {
+            model.handle(Data(#"""
+                {"type":"notification.posted","id":"n","deviceId":"pixel","chatId":"\#(chat)","title":"You","body":"OK",
+                 "appPackage":"chat","appName":"Chat","hasReply":true,"timestamp":200,
+                 "messages":[{"timestamp":190,"sender":"You","text":"OK","outgoing":true}]}
+                """#.utf8))
+        }
+        echo(chat: "dm")
+        let focused = try #require(model.focusedNotification)
+        #expect((focused.chatTitle ?? focused.headline) == "Ana")
+        #expect(focused.timestamp == 200)
+        echo(chat: "different")
+        #expect(model.focusedNotification == nil)
+        #expect(model.notifications.first { $0.id == "n" }?.chatTitle == nil)
+    }
+
     @Test func limitsHistoryAndExcludesCodesAndDuplicateReplyEchoes() {
         var chats = AppChats()
         var item = post("a", chat: "room")
