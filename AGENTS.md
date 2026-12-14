@@ -357,6 +357,11 @@ icon (mint cursor with two linked nodes on graphite) in
 The vector path comes from `Mando.imageset/Mando.svg` in the same asset catalog.
 The Droppy Store supplies its own artwork; `droppykit submit` omits `Mando.icon`.
 
+After an in-place icon update, refresh the modification times of the installed
+`Mando.droplet` directory and `Contents/Resources/Assets.car` before relaunching
+Droppy. macOS can still render the old icon at the installed path even when the
+bundle matches `.build` byte for byte. Check the picker's 108 px render there.
+
 ## Submitting
 
 Mando ships as a local droplet through GitHub Releases. See `.droppykit/DEVELOPMENT.md`
