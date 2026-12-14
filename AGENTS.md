@@ -279,16 +279,6 @@ package pins; `droppykit update` moves both to the newest release. A build that 
   `DropletSettingsSection`, `DropletControlRow`, `DropletToggleRow`, `DropletStackedRow` and
   `DropletSliderRow`; the host mounts the pane in its native grouped form, so the pane's
   content is a list of sections, never a `VStack`, and it places no dividers.
-- **Never make the droplet's icon.** Jordy designs every Store droplet's icon himself, in
-  Icon Composer and in Droppy's own style, so it adapts to light, dark, clear and tinted
-  icons and matches the rest of the Store. `Mando.icon` is a placeholder for
-  the harness and the Playground (`droppykit run` writes it again when it is missing): never
-  generate, draw, redesign or replace it, never add another `.icon`, `.icns` or app-icon
-  image, and never change `icon` in `droplet.json`.
-  `droppykit submit` leaves it out, and the Store refuses an icon that is not Jordy's. If
-  the developer has an idea for the icon, write it down for the merge request's Icon concept
-  section (a sentence, a reference sketch, an SF Symbol to start from). Glyphs and images
-  inside the droplet's own UI are fine to make.
 - **`droplet.json` is the truth for the build.** `Info.plist` is generated from it.
   `version` is numeric `major.minor.patch`; `summary` is at most 60 characters;
   `kit.minAPI` is the oldest DroppyKit API the droplet actually calls, and `Package.swift`
@@ -350,7 +340,7 @@ Package.swift                     product Mando (dynamic) and MandoHarness
 droplet.json                      the manifest; Info.plist is generated from it
 Sources/Mando/              the droplet
 Sources/MandoHarness/       the @main harness entry; never main.swift
-Mando.icon/      placeholder icon for the harness; Jordy designs the real one, never edit it
+.droppykit/Mando.icon/            Icon Composer document for local builds and GitHub releases
 .droppykit/                       the developer's own: never sent to the Store (tests and tools go here)
 Assets/Creator.png                square creator avatar, at least 256px, required
 LICENSE                           the licence source.license names (the scaffold writes MIT)
@@ -359,15 +349,19 @@ AGENTS.md, CLAUDE.md, .cursor/    this brief and the agent wiring
 .mcp.json, .cursor/mcp.json       the DroppyKit MCP server; absolute paths for this Mac
 ```
 
+## The icon
+
+The visual reference for local builds and GitHub releases is the Mando Mac app
+icon (mint cursor with two linked nodes on graphite) in
+`../mando/mac/Mando/Resources/Assets.xcassets/AppIcon.appiconset/`.
+The vector path comes from `Mando.imageset/Mando.svg` in the same asset catalog.
+The Droppy Store supplies its own artwork; `droppykit submit` omits `Mando.icon`.
+
 ## Submitting
 
-Your own build runs in Droppy only after you approve it under Settings, Store, Local
-droplets, and Droppy asks again each time it opens; everyone else gets the droplet from
-the Store, signed by Droppy after review.
-When the droplet is done: replace the placeholder creator avatar (leave the icon: Jordy
-designs it), fill in `creator` and `source` in `droplet.json`, write `CHANGELOG.md`, and run
-`droppykit submit`. It leaves the icon out of the merge request; an idea for the icon goes in
-the merge request's Icon concept section.
+Mando ships as a local droplet through GitHub Releases. See `.droppykit/DEVELOPMENT.md`
+for the release steps. The following instructions apply only to Droppy Store submissions.
+
 The Store is a repository (gitlab.com/droppyformac1/droplets, one folder per droplet):
 `submit` forks it, copies this package into `droplets/<id>/`, pushes a branch and opens
 the merge request; when a maintainer merges it, the pipeline builds, signs and publishes
@@ -381,8 +375,7 @@ https://getdroppy.app/droplet-developer-terms.
 start. Every one is replaced before `droppykit submit`: the Store's checks
 refuse a submission that still carries them, or review sends it back. Ask the
 user for what only they can give (their name, their mark, what the droplet is
-for) instead of inventing it. The icon is the one placeholder that stays (see
-"The icon" below).
+for) instead of inventing it.
 
 - `Assets/Creator.png`: their own square mark, 256px or more, not rounded. The
   scaffold's blue disc is refused byte for byte.
@@ -408,18 +401,6 @@ for) instead of inventing it. The icon is the one placeholder that stays (see
   files behind on its own.
 - `droppykit lint --submit` is what `droppykit submit` runs first: the
   placeholders above are errors there.
-
-## The icon
-
-Full text: `/Users/josuegalre/projects/personal/droppykit/Sources/DroppyKit/Documentation.docc/Icons.md`.
-
-- Jordy designs every Store droplet's icon. `Mando.icon` is a
-  placeholder for the harness and the Playground: leave it exactly as
-  `droppykit new` wrote it, and never generate, draw or replace an icon.
-- `droppykit submit` leaves it out of the merge request. An idea for the icon
-  goes in the merge request's Icon concept section: a sentence, a reference
-  sketch or an SF Symbol to start from, never another company's logo.
-- Glyphs and images inside the droplet's own UI are the developer's to make.
 
 ## Settings panes: what review sends back
 
