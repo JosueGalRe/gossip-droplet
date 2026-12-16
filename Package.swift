@@ -12,7 +12,7 @@ let package = Package(
         .library(name: "Mando", type: .dynamic, targets: ["Mando"])
     ],
     dependencies: [
-        .package(url: "https://gitlab.com/droppyformac1/droppykit.git", from: "1.35.0")
+        .package(url: "https://gitlab.com/droppyformac1/droppykit.git", from: "1.36.0")
     ],
     targets: [
         .target(

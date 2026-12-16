@@ -20,6 +20,11 @@ Run `swift test --package-path Tests` for the droplet tests. Keep the test targe
 with `PYTHONDONTWRITEBYTECODE=1`. For visual changes follow `.droppykit/DESIGN.md`.
 Render with `--shot-height 4000` for paired layouts and `MANDO_SAMPLE_HUD_OPEN=1`
 to keep the sample HUD from timing out before its shot.
+DroppyKit 1.36.0's harness captures in a titled window that AppKit clamps to the
+screen's height, so a taller `--shot-height` comes out blank or cut. Until upstream
+overrides `constrainFrameRect(_:to:)` in `HarnessShotWindow`, render paired layouts
+from a scratch `git archive` of the SDK with that override, through a path dependency
+in a scratch copy of this package. `MANDO_SAMPLE_PAGE=notifications` shoots another page.
 
 Every change goes through all of this, in order. A droplet can compile,
 validate and then draw nothing, so a green build is not the end.

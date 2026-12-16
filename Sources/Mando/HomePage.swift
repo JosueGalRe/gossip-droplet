@@ -63,38 +63,40 @@ struct HomePage: View {
     }
 
     private func liveTile(_ notification: PhoneNotification) -> some View {
-        HStack(spacing: DroppySpacing.sm) {
-            Button { droplet.open(notification) } label: {
-                HStack(spacing: DroppySpacing.sm) {
-                    SenderAvatar(droplet: droplet, notification: notification, size: 18)
-                    Text(notification.headline)
-                    Spacer(minLength: 0)
-                    if !notification.body.isEmpty {
-                        Text(notification.body).layoutPriority(1)
+        // padding 0: HomeRows budgets 36pt rows, so the tile keeps its own height and horizontal inset.
+        ShelfWidgetRecessedCard(padding: 0) {
+            HStack(spacing: DroppySpacing.sm) {
+                Button { droplet.open(notification) } label: {
+                    HStack(spacing: DroppySpacing.sm) {
+                        SenderAvatar(droplet: droplet, notification: notification, size: 18)
+                        Text(notification.headline)
+                        Spacer(minLength: 0)
+                        if !notification.body.isEmpty {
+                            Text(notification.body).layoutPriority(1)
+                        }
+                        LiveTime(live: notification.live).fixedSize()
                     }
-                    LiveTime(live: notification.live).fixedSize()
+                    .lineLimit(1)
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(AdaptiveColors.notchSurfacePrimaryText)
+                    .contentShape(Rectangle())
                 }
-                .lineLimit(1)
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(AdaptiveColors.notchSurfacePrimaryText)
-                .contentShape(Rectangle())
+                .buttonStyle(.plain)
+                if notification.live?.isCall == true, let end = notification.actions?.first(where: \.endsCall) {
+                    Button { droplet.perform(end, on: notification) } label: { Image(systemName: "phone.down.fill") }
+                        .buttonStyle(DroppyWashCircleButtonStyle(diameter: DroppyWashSize.row, tone: .accent(.red)))
+                        .help(end.title)
+                        .accessibilityLabel(end.title)
+                }
             }
-            .buttonStyle(.plain)
-            if notification.live?.isCall == true, let end = notification.actions?.first(where: \.endsCall) {
-                Button { droplet.perform(end, on: notification) } label: { Image(systemName: "phone.down.fill") }
-                    .buttonStyle(DroppyWashCircleButtonStyle(diameter: DroppyWashSize.row, tone: .accent(.red)))
-                    .help(end.title)
-                    .accessibilityLabel(end.title)
+            .frame(height: 36)
+            .overlay(alignment: .bottom) {
+                if let live = notification.live, live.fraction != nil || live.indeterminate == true {
+                    LiveProgress(live: live).frame(height: 6)
+                }
             }
+            .padding(.horizontal, DroppySpacing.sm)
         }
-        .frame(height: 36)
-        .overlay(alignment: .bottom) {
-            if let live = notification.live, live.fraction != nil || live.indeterminate == true {
-                LiveProgress(live: live).frame(height: 6)
-            }
-        }
-        .padding(.horizontal, DroppySpacing.sm)
-        .background(AdaptiveColors.notchSurfaceCardFill, in: RoundedRectangle(cornerRadius: DroppyRadius.medium, style: .continuous))
     }
 }
 
@@ -128,53 +130,55 @@ private struct MediaTile: View {
     var body: some View {
         if let media = droplet.currentMedia {
             let song = media.playing
-            VStack(spacing: 2) {
-                HStack(spacing: DroppySpacing.xs) {
-                    MediaArtwork(image: droplet.artwork(for: media.deviceID), size: 26, app: droplet.appIcons[song.packageName])
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text(song.title).font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(AdaptiveColors.notchSurfacePrimaryText)
-                        Text(song.artist).font(.system(size: 11))
-                            .foregroundStyle(AdaptiveColors.notchSurfaceSecondaryText)
-                    }
-                    .lineLimit(1)
-                    Spacer(minLength: 0)
-                    if !compact {
-                        Button { droplet.media("previous") } label: { Image(systemName: "backward.fill") }
-                            .accessibilityLabel("Previous")
-                    }
-                    Button { droplet.media(song.isPlaying ? "pause" : "play") } label: {
-                        Image(systemName: song.isPlaying ? "pause.fill" : "play.fill")
-                    }
-                    .accessibilityLabel(song.isPlaying ? "Pause" : "Play")
-                    if !compact {
-                        Button { droplet.media("next") } label: { Image(systemName: "forward.fill") }
-                            .accessibilityLabel("Next")
-                    }
-                }
-                if expanded {
+            // padding 0: HomeRows budgets this tile at 36pt (64pt expanded).
+            ShelfWidgetRecessedCard(padding: 0) {
+                VStack(spacing: 2) {
                     HStack(spacing: DroppySpacing.xs) {
-                        if song.volume == nil {
-                            Button { droplet.volume(up: false) } label: { Image(systemName: "speaker.fill") }
-                                .accessibilityLabel("Volume down")
+                        MediaArtwork(image: droplet.artwork(for: media.deviceID), size: 26, app: droplet.appIcons[song.packageName])
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text(song.title).font(.system(size: 12, weight: .semibold))
+                                .foregroundStyle(AdaptiveColors.notchSurfacePrimaryText)
+                            Text(song.artist).font(.system(size: 11))
+                                .foregroundStyle(AdaptiveColors.notchSurfaceSecondaryText)
                         }
-                        if song.durationMs > 0 {
-                            SeekBar(droplet: droplet, durationMs: song.durationMs, interactive: true)
-                        } else { Spacer(minLength: 0) }
-                        if let volume = song.volume {
-                            VolumeBar(droplet: droplet, level: volume)
-                        } else {
-                            Button { droplet.volume(up: true) } label: { Image(systemName: "speaker.wave.2.fill") }
-                                .accessibilityLabel("Volume up")
+                        .lineLimit(1)
+                        Spacer(minLength: 0)
+                        if !compact {
+                            Button { droplet.media("previous") } label: { Image(systemName: "backward.fill") }
+                                .accessibilityLabel("Previous")
+                        }
+                        Button { droplet.media(song.isPlaying ? "pause" : "play") } label: {
+                            Image(systemName: song.isPlaying ? "pause.fill" : "play.fill")
+                        }
+                        .accessibilityLabel(song.isPlaying ? "Pause" : "Play")
+                        if !compact {
+                            Button { droplet.media("next") } label: { Image(systemName: "forward.fill") }
+                                .accessibilityLabel("Next")
                         }
                     }
-                    .frame(height: DroppyWashSize.row)
+                    if expanded {
+                        HStack(spacing: DroppySpacing.xs) {
+                            if song.volume == nil {
+                                Button { droplet.volume(up: false) } label: { Image(systemName: "speaker.fill") }
+                                    .accessibilityLabel("Volume down")
+                            }
+                            if song.durationMs > 0 {
+                                SeekBar(droplet: droplet, durationMs: song.durationMs, interactive: true)
+                            } else { Spacer(minLength: 0) }
+                            if let volume = song.volume {
+                                VolumeBar(droplet: droplet, level: volume)
+                            } else {
+                                Button { droplet.volume(up: true) } label: { Image(systemName: "speaker.wave.2.fill") }
+                                    .accessibilityLabel("Volume up")
+                            }
+                        }
+                        .frame(height: DroppyWashSize.row)
+                    }
                 }
+                .buttonStyle(DroppyWashCircleButtonStyle(diameter: DroppyWashSize.row))
+                .padding(.horizontal, DroppySpacing.sm)
+                .frame(height: expanded ? 64 : 36)
             }
-            .buttonStyle(DroppyWashCircleButtonStyle(diameter: DroppyWashSize.row))
-            .padding(.horizontal, DroppySpacing.sm)
-            .frame(height: expanded ? 64 : 36)
-            .background(AdaptiveColors.notchSurfaceCardFill, in: RoundedRectangle(cornerRadius: DroppyRadius.medium, style: .continuous))
         }
     }
 }

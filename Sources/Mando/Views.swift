@@ -831,32 +831,32 @@ struct LiveRow: View {
     let notification: PhoneNotification
 
     var body: some View {
-        VStack(alignment: .leading, spacing: DroppySpacing.xs) {
-            HStack(spacing: DroppySpacing.sm) {
-                SenderAvatar(droplet: droplet, notification: notification, size: 22)
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(notification.headline)
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(AdaptiveColors.notchSurfacePrimaryText)
-                    if !notification.body.isEmpty {
-                        Text(notification.body)
-                            .font(.system(size: 11))
-                            .foregroundStyle(AdaptiveColors.notchSurfaceSecondaryText)
+        ShelfWidgetRecessedCard {
+            VStack(alignment: .leading, spacing: DroppySpacing.xs) {
+                HStack(spacing: DroppySpacing.sm) {
+                    SenderAvatar(droplet: droplet, notification: notification, size: 22)
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(notification.headline)
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(AdaptiveColors.notchSurfacePrimaryText)
+                        if !notification.body.isEmpty {
+                            Text(notification.body)
+                                .font(.system(size: 11))
+                                .foregroundStyle(AdaptiveColors.notchSurfaceSecondaryText)
+                        }
                     }
+                    .lineLimit(1)
+                    Spacer(minLength: 0)
+                    LiveTime(live: notification.live)
                 }
-                .lineLimit(1)
-                Spacer(minLength: 0)
-                LiveTime(live: notification.live)
-            }
-            if let live = notification.live, live.fraction != nil || live.indeterminate == true {
-                LiveProgress(live: live).padding(.leading, 30)
-            }
-            if !(notification.actions ?? []).isEmpty {
-                QuickActions(droplet: droplet, notification: notification).padding(.leading, 30)
+                if let live = notification.live, live.fraction != nil || live.indeterminate == true {
+                    LiveProgress(live: live).padding(.leading, 30)
+                }
+                if !(notification.actions ?? []).isEmpty {
+                    QuickActions(droplet: droplet, notification: notification).padding(.leading, 30)
+                }
             }
         }
-        .padding(DroppySpacing.sm)
-        .background(AdaptiveColors.notchSurfaceCardFill, in: RoundedRectangle(cornerRadius: DroppyRadius.medium, style: .continuous))
     }
 }
 
